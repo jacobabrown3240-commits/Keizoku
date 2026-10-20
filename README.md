@@ -37,11 +37,51 @@ js/app.js             hash router (#/today, #/journal, #/history, #/me)
 js/store.js           state, streak/XP logic, persistence
 js/dates.js           local-date helpers
 js/ui.js              sheets, toasts, confetti, haptics
+js/native.js          bridge to the Android widget (no-op in browsers)
 js/pages/*.js         one module per page
 sw.js                 offline cache
 manifest.webmanifest  install metadata + shortcuts
+android/              Capacitor Android app + home-screen widget
 ```
 
-## Android home-screen widget (next step)
+## Streaks and grace days
 
-A web app can't put a real widget on the Android home screen. The usual route is to wrap this app with [Capacitor](https://capacitorjs.com/) and add a small native `AppWidgetProvider` written in Kotlin. The widget would show today's progress and streak, with tap-to-check buttons, reading the same data the web view saves.
+A streak counts the days you checked a habit in a row. Missing **one** day is a 🧊 grace day: the streak survives, but that day doesn't add to the count. Missing two days in a row ends the streak. Today never counts as missed until it's over.
+
+Example: done Mon, Tue, (missed Wed), Thu, Fri → a 4-day streak.
+
+## Android app + home-screen widget
+
+`android/` is a [Capacitor](https://capacitorjs.com/) project that packages the web app as a native Android app and adds a home-screen widget:
+
+- It shows your overall 🔥 streak and "2/3 today".
+- It lists each habit with its streak. Tap a row to check it off without opening the app.
+- It switches to a dark theme with the system, refreshes at midnight, and opens the app when you tap the header.
+
+Check-ins made on the widget are queued, and the app applies them the next time it opens. The app pushes its state back to the widget after every change.
+
+### Build it
+
+You need [Android Studio](https://developer.android.com/studio) (it includes the Android SDK) and Node 20+.
+
+```sh
+npm install
+npm run android:sync   # copies the web app into www/ and then into the Android project
+npm run android:open   # opens Android Studio
+```
+
+In Android Studio, press ▶ Run with your phone plugged in (USB debugging on) or with an emulator.
+Then long-press your home screen → **Widgets** → **Keizoku** and drag the widget out.
+
+Run `npm run android:sync` again after every change to the web files.
+
+Native code lives in `android/app/src/main/java/com/keizoku/app/widget/`:
+
+| File | Role |
+| --- | --- |
+| `WidgetBridgePlugin.java` | Capacitor plugin the web app calls (`js/native.js`) to push state and collect widget check-ins |
+| `WidgetStore.java` | The widget's copy of habits and check-ins in SharedPreferences, plus the Java version of the streak rules |
+| `HabitWidgetProvider.java` | Draws the widget, handles row taps and the midnight refresh |
+| `HabitWidgetService.java` | Supplies the habit rows for the list |
+
+The streak rules exist twice, in `js/store.js` and in `WidgetStore.java`. Change both together.

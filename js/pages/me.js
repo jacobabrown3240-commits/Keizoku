@@ -1,6 +1,7 @@
 // Me: level, achievements, backup and install.
 import * as S from '../store.js';
 import { esc, toast } from '../ui.js';
+import { isNative } from '../native.js';
 
 const BADGES = [
   { id: 'first', emoji: '🌱', name: 'First step', test: (s) => s.checks >= 1 },
@@ -47,7 +48,7 @@ export function render(view) {
 
     <h2 class="section-title">App</h2>
     <div class="card list">
-      <button class="row" data-act="install">📲 <span>Install on home screen</span></button>
+      ${isNative ? '' : '<button class="row" data-act="install">📲 <span>Install on home screen</span></button>'}
       <button class="row" data-act="export">💾 <span>Export backup</span></button>
       <label class="row">📂 <span>Import backup</span><input type="file" accept="application/json" hidden data-act="import"></label>
       <button class="row danger" data-act="reset">🗑️ <span>Erase all data</span></button>
@@ -55,7 +56,7 @@ export function render(view) {
     <p class="muted small center">Everything is stored on this device only.</p>
   `;
 
-  view.querySelector('[data-act="install"]').addEventListener('click', async () => {
+  view.querySelector('[data-act="install"]')?.addEventListener('click', async () => {
     if (installPrompt) { installPrompt.prompt(); installPrompt = null; }
     else toast('Use your browser menu → “Add to Home screen”');
   });

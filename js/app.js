@@ -1,5 +1,6 @@
 // Tiny hash router: #/today, #/journal, #/history, #/me (with optional ?query).
 import { subscribe } from './store.js';
+import { isNative, pushToWidget, pullFromWidget } from './native.js';
 import * as today from './pages/today.js';
 import * as journal from './pages/journal.js';
 import * as history from './pages/history.js';
@@ -30,11 +31,19 @@ function render() {
 
 window.addEventListener('hashchange', render);
 subscribe(() => routes[current]?.refresh?.(view));
-// Re-render when the app comes back to the foreground on a new day.
-document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && render());
+subscribe(pushToWidget);
+// Re-render when the app comes back to the foreground (maybe on a new day), and
+// pick up any check-ins made on the home-screen widget meanwhile.
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') return;
+  render();
+  pullFromWidget();
+});
 
 render();
+pullFromWidget().then(pushToWidget);
 
-if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+// The Android app ships its files inside the APK, so it doesn't need the offline cache.
+if (!isNative && 'serviceWorker' in navigator && location.protocol !== 'file:') {
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }

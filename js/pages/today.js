@@ -15,6 +15,7 @@ export function render(view) {
   const streak = S.overallStreak();
   const xp = S.totalXP();
   const atRisk = streak > 0 && prog.done === 0;
+  const grace = S.overallOnGrace();
   const week = lastNDays(7);
 
   view.innerHTML = `
@@ -31,7 +32,7 @@ export function render(view) {
       </div>
       <div>
         <p class="eyebrow">${esc(prettyDate(today()))}</p>
-        <h1 class="hero-title">${heroLine(prog, atRisk)}</h1>
+        <h1 class="hero-title">${heroLine(prog, atRisk, grace)}</h1>
       </div>
     </section>
 
@@ -52,9 +53,10 @@ export function render(view) {
 
 export const refresh = render;
 
-function heroLine(prog, atRisk) {
+function heroLine(prog, atRisk, grace) {
   if (!prog.total) return 'Let’s build a habit!';
   if (prog.done === prog.total) return 'All done today! 🎉';
+  if (grace) return 'You missed yesterday. Check in today to save your streak!';
   if (atRisk) return 'Keep your streak alive!';
   if (prog.done === 0) return 'Ready for today?';
   return `${prog.total - prog.done} to go — you’ve got this`;
@@ -63,15 +65,16 @@ function heroLine(prog, atRisk) {
 function habitCard(h, week) {
   const done = S.isDone(h.id);
   const streak = S.streakOf(h.id);
+  const grace = S.onGrace(h.id);
   return `
     <li class="habit ${done ? 'done' : ''} ${done && justChecked === h.id ? 'pop' : ''}" style="--c:${h.color}">
       <button class="habit-main" data-edit="${h.id}" aria-label="Edit ${esc(h.name)}">
         <span class="habit-emoji">${esc(h.emoji)}</span>
         <span class="habit-text">
           <span class="habit-name">${esc(h.name)}</span>
-          <span class="habit-streak ${streak ? '' : 'dim'}">🔥 ${streak} day${streak === 1 ? '' : 's'}</span>
+          <span class="habit-streak ${streak ? '' : 'dim'}">🔥 ${streak} day${streak === 1 ? '' : 's'}${grace ? ' <em class="grace-tag">🧊 check in today!</em>' : ''}</span>
           <span class="week">
-            ${week.map((k) => `<i class="${S.isDone(h.id, k) ? 'on' : ''} ${k === today() ? 'is-today' : ''}" title="${k}">${WEEKDAYS[fromKey(k).getDay()]}</i>`).join('')}
+            ${week.map((k) => `<i class="${S.isDone(h.id, k) ? 'on' : S.isGraceDay(h.id, k) ? 'grace' : ''} ${k === today() ? 'is-today' : ''}" title="${k}">${WEEKDAYS[fromKey(k).getDay()]}</i>`).join('')}
           </span>
         </span>
       </button>

@@ -25,6 +25,7 @@ export function render(view) {
       ${calendar(habit, habits)}
     </section>
 
+    <p class="muted small center">🧊 = grace day. Missing one day doesn’t break a streak, but it doesn’t count toward it.</p>
     ${habit ? '<p class="muted small center">Tap a past day to add or remove a check-in.</p>' : ''}
   `;
 
@@ -84,9 +85,11 @@ function calendar(habit, habits) {
     let cls = '', style = '';
     if (habit) {
       if (S.isDone(habit.id, k)) cls = 'on';
+      else if (S.isGraceDay(habit.id, k)) cls = 'grace';
     } else if (habits.length) {
       const r = S.dayProgress(k).ratio;
       if (r > 0) { cls = r === 1 ? 'on' : 'part'; style = `--a:${0.25 + r * 0.6}`; }
+      else if (S.isOverallGraceDay(k)) cls = 'grace';
     }
     const tag = habit && !future ? 'button' : 'span';
     cells.push(`<${tag} class="cal-cell ${cls} ${k === t ? 'is-today' : ''} ${future ? 'future' : ''}" ${tag === 'button' ? `data-day="${k}"` : ''} style="${style}">${d}</${tag}>`);

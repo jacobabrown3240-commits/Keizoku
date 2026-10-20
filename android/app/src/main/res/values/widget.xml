@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="widget_bg">#FFFFFF</color>
+    <color name="widget_row">#F4F4F4</color>
+    <color name="widget_text">#3C3C3C</color>
+    <color name="widget_muted">#777777</color>
+    <color name="widget_orange">#FF9600</color>
+
+    <string name="widget_label">Keizoku habits</string>
+    <string name="widget_description">Check off today\'s habits and watch your streaks.</string>
+    <string name="widget_empty">Open Keizoku to add habits</string>
+    <string name="widget_check">Toggle habit</string>
+</resources>

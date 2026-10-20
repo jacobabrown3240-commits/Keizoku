@@ -68,21 +68,55 @@ export function toggleDone(id, key = today()) {
   return !!map[key];
 }
 
-// Current streak: consecutive done days ending today. If today isn't done yet the
-// streak is still alive from yesterday (Duolingo-style "don't lose it!").
-export function streakOf(id) {
-  const map = state.done[id] || {};
-  let day = map[today()] ? today() : addDays(today(), -1);
-  let n = 0;
-  while (map[day]) { n++; day = addDays(day, -1); }
+// Apply check-ins made from the Android widget: [{ id, date, done }].
+export function applyChanges(changes) {
+  for (const { id, date, done } of changes) {
+    if (!state.habits.some((h) => h.id === id)) continue;
+    const map = (state.done[id] ||= {});
+    if (done) map[date] = true;
+    else delete map[date];
+  }
+  if (changes.length) save();
+}
+
+// Streak rules: one missed day between check-ins is a "grace day". It keeps the
+// streak alive but isn't counted. Two misses in a row end the streak. Today
+// doesn't count as missed until it's over (Duolingo-style "don't lose it!").
+function streakFrom(isOn) {
+  let day = today();
+  if (!isOn(day)) day = addDays(day, -1);
+  let n = 0, misses = 0;
+  for (; misses < 2; day = addDays(day, -1)) {
+    if (isOn(day)) { n++; misses = 0; } else misses++;
+  }
   return n;
 }
+
+// True when yesterday was missed but the streak is still alive: today must be done.
+function onGraceFrom(isOn) {
+  const y = addDays(today(), -1);
+  return !isOn(today()) && !isOn(y) && isOn(addDays(y, -1));
+}
+
+// A missed past day that bridges two check-ins (or bridges to today, still pending).
+function isGraceDayFrom(isOn, key) {
+  if (isOn(key) || key >= today()) return false;
+  const next = addDays(key, 1);
+  return isOn(addDays(key, -1)) && (isOn(next) || next === today());
+}
+
+const doneFn = (id) => (k) => !!state.done[id]?.[k];
+const anyFn = () => (k) => state.habits.some((h) => isDone(h.id, k));
+
+export const streakOf = (id) => streakFrom(doneFn(id));
+export const onGrace = (id) => onGraceFrom(doneFn(id));
+export const isGraceDay = (id, key) => isGraceDayFrom(doneFn(id), key);
 
 export function bestStreakOf(id) {
   const keys = Object.keys(state.done[id] || {}).sort();
   let best = 0, run = 0, prev = null;
   for (const k of keys) {
-    run = prev && addDays(prev, 1) === k ? run + 1 : 1;
+    run = prev && k <= addDays(prev, 2) ? run + 1 : 1;
     best = Math.max(best, run);
     prev = k;
   }
@@ -99,14 +133,10 @@ export function dayProgress(key = today()) {
   return { done, total, ratio: total ? done / total : 0 };
 }
 
-// Overall streak: consecutive days where at least one habit was checked.
-export function overallStreak() {
-  const any = (k) => state.habits.some((h) => isDone(h.id, k));
-  let day = any(today()) ? today() : addDays(today(), -1);
-  let n = 0;
-  while (any(day)) { n++; day = addDays(day, -1); }
-  return n;
-}
+// Overall streak: days where at least one habit was checked, same grace rule.
+export const overallStreak = () => streakFrom(anyFn());
+export const overallOnGrace = () => onGraceFrom(anyFn());
+export const isOverallGraceDay = (key) => isGraceDayFrom(anyFn(), key);
 
 export function totalXP() {
   return Object.values(state.done).reduce((s, m) => s + Object.keys(m).length, 0) * XP_PER_CHECK;
