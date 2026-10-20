@@ -1,0 +1,40 @@
+// Tiny hash router: #/today, #/journal, #/history, #/me (with optional ?query).
+import { subscribe } from './store.js';
+import * as today from './pages/today.js';
+import * as journal from './pages/journal.js';
+import * as history from './pages/history.js';
+import * as me from './pages/me.js';
+
+const routes = { today, journal, history, me };
+const view = document.getElementById('view');
+
+function parse() {
+  const [path, query = ''] = location.hash.replace(/^#\/?/, '').split('?');
+  return { name: routes[path] ? path : 'today', params: new URLSearchParams(query) };
+}
+
+let current = null;
+
+function render() {
+  const { name, params } = parse();
+  if (current !== name) {
+    view.classList.remove('enter');
+    void view.offsetWidth; // restart the page-enter animation
+    view.classList.add('enter');
+    window.scrollTo(0, 0);
+  }
+  current = name;
+  routes[name].render(view, params);
+  document.querySelectorAll('.tabbar a').forEach((a) => a.classList.toggle('active', a.dataset.route === name));
+}
+
+window.addEventListener('hashchange', render);
+subscribe(() => routes[current]?.refresh?.(view));
+// Re-render when the app comes back to the foreground on a new day.
+document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && render());
+
+render();
+
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
