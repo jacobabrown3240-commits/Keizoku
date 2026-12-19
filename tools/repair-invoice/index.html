@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Repair invoice maker</title>
+<meta name="claude:search" content="An invoice and receipt generator for a phone, computer and game console repair shop. Fill in the customer, the device, the issue and the repair line items, and a printable invoice or paid receipt updates live beside the form, with tax, discounts, deposits and balance due. Saves your business details and a searchable history of invoices, and downloads each one as a PDF. Also known as a billing tool, receipt maker or repair ticket.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Libre+Caslon+Text:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0d1416);--ink:light-dark(#14161a,#e6ebeb);--mute:light-dark(#596068,#9aa7a9);--line:light-dark(#d8dcdf,#26343a);--field:light-dark(#fff,#111d21);--soft:light-dark(#f2f6f6,#122025);--teal:#0b5d63;--tl:light-dark(#0b5d63,#6cc0c5)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.serif{font-family:"Libre Caslon Text",Georgia,serif;font-weight:400}
+header{background:var(--teal);color:#fff;padding:22px max(4vw,16px,env(safe-area-inset-left,0px)) 20px}
+.hin{max-width:1320px;margin:0 auto;display:flex;flex-wrap:wrap;gap:14px 24px;align-items:flex-end;justify-content:space-between}
+header h1{font-size:clamp(32px,4.4vw,46px);line-height:1.05;margin:0}
+header p{margin:6px 0 0;color:#cfe6e7;font-size:15px}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+button{font:600 15px/1 Inter,system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--field);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--tl)}
+header button{background:transparent;color:#fff;border-color:#ffffff70}
+header button:hover{border-color:#fff}
+header button.pri{background:#fff;color:var(--teal);border-color:#fff}
+button.pri{background:var(--teal);color:#fff;border-color:var(--teal)}
+button.sm{min-height:36px;padding:0 12px;font-size:14px}
+button.ghost{background:transparent}
+button.warn{color:#b42318;border-color:#b4231866}
+:focus-visible{outline:3px solid #f0b429;outline-offset:2px}
+.status{font-size:14px;color:#cfe6e7;margin-top:8px;min-height:20px}
+.wrap{max-width:1320px;margin:0 auto;padding:24px max(4vw,16px) 40px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);gap:32px;align-items:start}
+@media(max-width:980px){.wrap{grid-template-columns:minmax(0,1fr)}}
+section{border-top:2px solid var(--ink);padding:14px 0 22px}
+section h2{font-size:22px;margin:0 0 12px;line-height:1.2}
+.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.f{display:grid;gap:4px;align-content:start}
+.f.wide{grid-column:1/-1}
+label,.lab{font-size:14px;color:var(--mute);font-weight:500}
+input,select,textarea{font:16px/1.4 Inter,system-ui,sans-serif;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-height:44px;width:100%}
+textarea{resize:vertical;min-height:72px}
+input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--teal);margin:0}
+.chk{display:flex;gap:10px;align-items:center;min-height:44px;color:var(--ink);font-size:15px}
+.seg{position:relative;display:inline-flex;border:1px solid var(--line);border-radius:10px;padding:3px;gap:3px;margin-bottom:14px}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg label{min-height:40px;display:flex;align-items:center;padding:0 20px;border-radius:7px;cursor:pointer;color:var(--ink);font-weight:600;font-size:15px}
+.seg input:checked+label{background:var(--teal);color:#fff}
+.seg input:focus-visible+label{outline:3px solid #f0b429}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 14px}
+.chips button{min-height:36px;font-weight:500;font-size:14px;background:var(--soft);border-color:transparent}
+.chips b{color:var(--tl);margin-left:6px}
+.items{display:grid;gap:8px}
+.it{display:grid;grid-template-columns:minmax(0,1fr) 70px 104px 44px 44px;gap:8px;align-items:center}
+.it .tx{display:flex;justify-content:center}
+.ih{font-size:13px;color:var(--mute)}
+.ih span:nth-child(4){text-align:center}
+@media(max-width:560px){.it{grid-template-columns:70px minmax(0,1fr) 44px 44px}.it .d{grid-column:1/-1}.ih{display:none}.it .tx::before{content:"Tax";font-size:12px;color:var(--mute);margin-right:4px}}
+.x{min-height:44px;width:44px;padding:0;font-size:20px;line-height:1;color:var(--mute)}
+.note{font-size:14px;color:var(--mute);margin:6px 0 0}
+details.biz{border-top:2px solid var(--ink);padding:14px 0}
+details.biz summary{cursor:pointer;font:400 22px/1.2 "Libre Caslon Text",Georgia,serif;list-style:none;display:flex;justify-content:space-between;align-items:center;min-height:44px}
+details.biz summary::after{content:"Edit";font:600 14px Inter,sans-serif;color:var(--tl)}
+details.biz[open] summary::after{content:"Close"}
+.logo-row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.logo-row img{max-height:56px;max-width:160px;background:#fff;border:1px solid var(--line);border-radius:6px;padding:4px}
+.hint{background:var(--soft);border-radius:10px;padding:12px 14px;font-size:15px;margin:0 0 16px}
+aside{position:sticky;top:16px}
+@media(max-width:980px){aside{position:static}}
+.pv-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:10px;flex-wrap:wrap}
+.pv-h .lab{font-size:14px}
+/* paper */
+.paper{background:#fff;color:#14161a;border-radius:4px;box-shadow:0 1px 2px #0000001f,0 16px 44px #0b5d6326;padding:clamp(20px,4vw,48px);font-size:14px;line-height:1.45;position:relative;overflow:hidden}
+:root[data-theme=dark] .paper{box-shadow:0 0 0 1px #2a3a40}
+.paper.pdf{box-shadow:none;border-radius:0;padding:48px;width:816px;min-height:1056px}
+.ptop{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;padding-bottom:18px;border-bottom:3px solid #0b5d63}
+.pbiz img{max-height:64px;max-width:200px;display:block;margin-bottom:8px}
+.pbiz .nm{font:700 20px/1.2 "Libre Caslon Text",Georgia,serif;margin-bottom:4px}
+.pbiz div{white-space:pre-line;color:#3d434a}
+.pdoc{text-align:right}
+.pdoc .ty{font:400 36px/1 "Libre Caslon Text",Georgia,serif;color:#0b5d63;margin-bottom:8px}
+.pdoc table{margin-left:auto;border-collapse:collapse}
+.pdoc td{padding:1px 0 1px 14px;text-align:right}
+.pdoc td:first-child{color:#596068}
+.pcols{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:18px;margin:20px 0}
+.paper.pdf .pcols{grid-template-columns:1fr 1fr}
+.paper h3{font:600 12px/1.3 Inter,sans-serif;color:#0b5d63;margin:0 0 6px;letter-spacing:.02em}
+.pcols div div{white-space:pre-line}
+.pblk{margin:0 0 16px}
+.pblk p{margin:0;white-space:pre-line}
+.ptab{width:100%;border-collapse:collapse;margin:8px 0 0}
+.ptab th{font:600 12px/1.3 Inter,sans-serif;color:#596068;text-align:left;border-bottom:1.5px solid #14161a;padding:6px 6px 6px 0}
+.ptab td{padding:8px 6px 8px 0;border-bottom:1px solid #e3e6e8;vertical-align:top}
+.ptab .n{text-align:right;white-space:nowrap;padding-right:0}
+.ptab th.n{padding-right:0}
+.ptab td.n:nth-child(2),.ptab th.n:nth-child(2){padding-right:10px}
+.ptab .nt{color:#596068;font-size:12px}
+.ptot{display:flex;justify-content:flex-end;margin-top:12px}
+.ptot table{border-collapse:collapse;min-width:240px}
+.ptot td{padding:4px 0}
+.ptot td+td{text-align:right;padding-left:24px;white-space:nowrap}
+.ptot .big td{font:700 18px/1.3 Inter,sans-serif;border-top:1.5px solid #14161a;padding-top:8px}
+.ptot .bal td{font-weight:700;color:#0b5d63;font-size:16px}
+.stamp{position:absolute;right:8%;top:150px;border:4px solid #0b5d63;color:#0b5d63;font:700 40px/1 Inter,sans-serif;padding:8px 18px;border-radius:8px;transform:rotate(-12deg);opacity:.85;letter-spacing:.08em}
+.psig{display:grid;grid-template-columns:2fr 1fr;gap:24px;margin-top:34px}
+.psig div{border-top:1px solid #14161a;padding-top:4px;font-size:12px;color:#596068}
+.pfoot{margin-top:28px;padding-top:14px;border-top:1px solid #e3e6e8;font-size:12px;color:#596068;white-space:pre-line}
+.pthx{font:400 17px/1.3 "Libre Caslon Text",Georgia,serif;color:#14161a;margin-top:18px}
+/* history */
+.hist{border-top:2px solid var(--ink);max-width:1320px;margin:0 auto;padding:18px max(4vw,16px) 56px}
+.hist-h{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:flex-end;justify-content:space-between;margin-bottom:14px}
+.hist h2{font-size:30px;margin:0;line-height:1.1}
+.figs{display:flex;flex-wrap:wrap;gap:8px 32px}
+.figs div{font-size:14px;color:var(--mute)}
+.figs b{display:block;font:700 26px/1.2 Inter,sans-serif;color:var(--ink)}
+.figs .due b{color:var(--tl)}
+.scroll{overflow-x:auto}
+table.list{width:100%;border-collapse:collapse;font-size:15px}
+table.list th{text-align:left;font-size:13px;color:var(--mute);font-weight:600;border-bottom:1px solid var(--line);padding:8px 10px 8px 0}
+table.list td{border-bottom:1px solid var(--line);padding:8px 10px 8px 0;vertical-align:middle}
+table.list td.n{text-align:right;white-space:nowrap}
+table.list tr.cur td{background:var(--soft)}
+.pill{display:inline-block;font-size:13px;font-weight:600;padding:2px 10px;border-radius:99px;background:var(--soft)}
+.pill.paid{background:#0b5d63;color:#fff}
+.pill.part{background:light-dark(#fdecc8,#4a3a12);color:light-dark(#7a4b00,#f6d58a)}
+.rowb{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.empty{padding:28px 0;color:var(--mute)}
+#q{max-width:320px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start!important}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}.rowb{justify-content:flex-start}}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#14161a;color:#fff;padding:12px 18px;border-radius:10px;font-size:15px;z-index:9;max-width:calc(100% - 32px);display:none}
+@media print{header,.edit,.hist,.pv-h,.toast{display:none!important}.wrap{display:block;padding:0}.paper{box-shadow:none;padding:0}body{background:#fff}aside{position:static}}
+@media(prefers-reduced-motion:no-preference){button{transition:border-color .15s}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header>
+  <div class="hin">
+    <div>
+      <h1>Repair invoices</h1>
+      <p>Phones, computers and game consoles: invoices and paid receipts</p>
+      <div class="status" id="status" aria-live="polite">Connecting to your saved invoices…</div>
+    </div>
+    <div class="acts">
+      <button id="bNew" type="button">New</button>
+      <button id="bCopy" type="button">Copy as text</button>
+      <button id="bPrint" type="button" hidden>Print</button>
+      <button id="bPdf" type="button">Download PDF</button>
+      <button id="bSave" type="button" class="pri">Save</button>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="edit">
+    <p class="hint" id="hint" hidden>Add your shop's name, address, phone, logo and tax rate in <b>Business details</b> below. They appear on every invoice.</p>
+
+    <div class="seg" role="radiogroup" aria-label="Document type">
+      <input type="radio" name="dtype" id="t_inv" value="invoice" checked><label for="t_inv">Invoice</label>
+      <input type="radio" name="dtype" id="t_rec" value="receipt"><label for="t_rec">Receipt</label>
+    </div>
+
+    <section>
+      <h2>Details</h2>
+      <div class="g">
+        <div class="f"><label for="d_num">Number</label><input id="d_num" autocomplete="off"></div>
+        <div class="f"><label for="d_date">Date</label><input id="d_date" type="date"></div>
+        <div class="f" id="dueBox"><label for="d_due">Due date</label><input id="d_due" type="date"></div>
+        <div class="f"><label for="d_method">Payment method</label>
+          <select id="d_method"><option value="">Not paid yet</option><option>Cash</option><option>Card</option><option>Cash App</option><option>Zelle</option><option>Venmo</option><option>PayPal</option><option>Apple Pay</option><option>Check</option><option>Other</option></select></div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Customer</h2>
+      <div class="g">
+        <div class="f"><label for="c_name">Name</label><input id="c_name" autocomplete="off"></div>
+        <div class="f"><label for="c_phone">Phone</label><input id="c_phone" type="tel" autocomplete="off"></div>
+        <div class="f"><label for="c_email">Email</label><input id="c_email" type="email" autocomplete="off"></div>
+        <div class="f"><label for="c_addr">Address (optional)</label><input id="c_addr" autocomplete="off"></div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Device</h2>
+      <div class="g">
+        <div class="f"><label for="v_type">Type</label>
+          <select id="v_type"><option>Phone</option><option>Tablet</option><option>Laptop</option><option>Desktop PC</option><option>Game console</option><option>Controller</option><option>Handheld console</option><option>Other</option></select></div>
+        <div class="f"><label for="v_model">Make and model</label><input id="v_model" autocomplete="off"></div>
+        <div class="f"><label for="v_serial">Serial / IMEI</label><input id="v_serial" autocomplete="off"></div>
+        <div class="f"><label for="v_acc">Accessories received</label><input id="v_acc" autocomplete="off"></div>
+        <div class="f wide"><label for="v_issue">Problem reported</label><textarea id="v_issue" rows="2"></textarea></div>
+        <div class="f wide"><label for="v_work">Work performed</label><textarea id="v_work" rows="2"></textarea></div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Parts and labor</h2>
+      <div class="lab">Quick add from your services</div>
+      <div class="chips" id="chips"></div>
+      <div class="items">
+        <div class="it ih"><span>Description</span><span>Qty</span><span>Price</span><span>Tax</span><span></span></div>
+        <div id="items" class="items"></div>
+      </div>
+      <p><button type="button" id="bAdd" class="sm">Add line</button></p>
+      <div class="g">
+        <div class="f"><label for="d_disc">Discount ($)</label><input id="d_disc" type="number" min="0" step="0.01" inputmode="decimal"></div>
+        <div class="f"><label for="d_tax">Tax rate (%)</label><input id="d_tax" type="number" min="0" step="0.001" inputmode="decimal"></div>
+        <div class="f"><label for="d_paid" id="paidLab">Deposit / amount paid ($)</label><input id="d_paid" type="number" min="0" step="0.01" inputmode="decimal"></div>
+      </div>
+      <p class="note">Untick “Tax” on lines that aren't taxed where you are, such as labor in many states.</p>
+    </section>
+
+    <section>
+      <h2>Notes and warranty</h2>
+      <div class="g">
+        <div class="f wide"><label for="d_notes">Printed at the bottom</label><textarea id="d_notes" rows="4"></textarea></div>
+        <label class="chk"><input type="checkbox" id="d_sig"> Show customer signature line</label>
+      </div>
+    </section>
+
+    <details class="biz" id="biz">
+      <summary>Business details</summary>
+      <div class="g" style="margin-top:12px">
+        <div class="f"><label for="p_name">Business name</label><input id="p_name" autocomplete="organization"></div>
+        <div class="f"><label for="p_phone">Phone</label><input id="p_phone" type="tel"></div>
+        <div class="f"><label for="p_email">Email</label><input id="p_email" type="email"></div>
+        <div class="f"><label for="p_web">Website or social</label><input id="p_web"></div>
+        <div class="f wide"><label for="p_addr">Address</label><textarea id="p_addr" rows="2"></textarea></div>
+        <div class="f"><label for="p_tax">Default tax rate (%)</label><input id="p_tax" type="number" min="0" step="0.001" inputmode="decimal"></div>
+        <div class="f"><label for="p_cur">Currency symbol</label><input id="p_cur" maxlength="4"></div>
+        <div class="f"><label for="p_prefix">Invoice number prefix</label><input id="p_prefix" maxlength="12"></div>
+        <div class="f"><label for="p_days">Days until due</label><input id="p_days" type="number" min="0" step="1"></div>
+        <div class="f wide"><span class="lab">Logo</span>
+          <div class="logo-row"><img id="logoPrev" alt="Logo preview" hidden><label class="chk" style="color:var(--tl);font-weight:600;cursor:pointer"><input type="file" id="p_logo" accept="image/*" style="width:auto;min-height:0;border:0;padding:0;font-size:14px"></label><button type="button" id="bLogoX" class="sm ghost" hidden>Remove logo</button></div></div>
+        <div class="f wide"><label for="p_terms">Default notes and warranty</label><textarea id="p_terms" rows="4"></textarea></div>
+        <div class="f wide"><label for="p_thanks">Closing line</label><input id="p_thanks"></div>
+        <div class="f wide"><label for="p_services">Your services and prices, one per line as “Name | price”</label><textarea id="p_services" rows="8"></textarea></div>
+      </div>
+      <p><button type="button" id="bBiz" class="pri">Save business details</button></p>
+    </details>
+  </div>
+
+  <aside>
+    <div class="pv-h"><span class="lab" id="pvLab">Preview</span><span class="lab" id="sample" hidden>Sample invoice. Press New to start your own.</span></div>
+    <div class="paper" id="paper"></div>
+  </aside>
+</div>
+
+<div class="hist">
+  <div class="hist-h">
+    <h2>Saved invoices and receipts</h2>
+    <div class="figs" id="figs"></div>
+  </div>
+  <div class="f" style="margin-bottom:12px"><label for="q">Search by customer, number, device or phone</label><input id="q" type="search" autocomplete="off"></div>
+  <div class="scroll" id="list"></div>
+</div>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const today=()=>ymd(new Date());
+const parseD=s=>{const[y,m,d]=String(s).split('-').map(Number);return new Date(y,(m||1)-1,d||1)};
+const addDays=(s,n)=>{const d=parseD(s);d.setDate(d.getDate()+n);return ymd(d)};
+const fmtD=s=>s?parseD(s).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'}):'';
+const r2=n=>Math.round((n+Number.EPSILON)*100)/100;
+const num=v=>{const n=parseFloat(v);return isFinite(n)?n:0};
+const uid=()=>'i'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const lsGet=k=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):null}catch{return null}};
+const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}};
+const standalone=!window.claude;
+
+const DEF={name:'',addr:'',phone:'',email:'',web:'',tax:0,cur:'$',prefix:'INV-',days:14,logo:'',
+terms:'90-day warranty on parts and labor from the date of repair. Warranty does not cover new physical or liquid damage, or devices opened by others. Devices not picked up within 30 days of notice may be recycled.',
+thanks:'Thank you for your business!',
+services:['Diagnostic fee | 35','Phone screen replacement | 129','Phone battery replacement | 79','Charging port repair | 69','Back glass replacement | 99','Console HDMI port repair | 99','Console cleaning and thermal paste | 59','Controller stick drift repair | 39','Laptop screen replacement | 149','Laptop keyboard replacement | 89','SSD upgrade (labor) | 59','Virus removal / OS reinstall | 79','Data backup and transfer | 49'].join('\n')};
+let P={...DEF},profileSaved=false;
+
+const SAMPLE={id:'',type:'invoice',num:'INV-1001',date:today(),due:addDays(today(),14),method:'',paid:50,disc:0,tax:7,sig:true,
+cust:{name:'Jordan Reyes',phone:'(555) 555-0142',email:'',addr:''},
+dev:{type:'Game console',model:'PlayStation 5 disc edition',serial:'',acc:'Power cable',issue:'No picture on TV. Console powers on, HDMI port looks bent.',work:'Replaced HDMI port and retimer chip. Cleaned fan and replaced thermal paste. Tested 2 hours.'},
+items:[{d:'HDMI port replacement (part)',q:1,p:24.99,t:true},{d:'Board-level soldering labor',q:1,p:85,t:false},{d:'Console cleaning and thermal paste',q:1,p:59,t:false}],
+notes:DEF.terms};
+
+let inv=null,list=[],dirty=false,savedJSON='',sample=false,downloads=null;
+
+/* ---------- storage: Claude account when available, else this browser ---------- */
+const store={mode:'pending',db:null,base:'',
+  async init(){
+    if(window.claude?.use){
+      try{
+        const r=await Promise.race([(async()=>{const[db,u]=await Promise.all([claude.use('db'),claude.use('user')]);if(!db||!u)return null;const id=await u.id();return id?{db,id}:null})(),new Promise(res=>setTimeout(()=>res(null),15000))]);
+        if(r){this.db=r.db;this.base='data/users/'+r.id+'/lists/';this.mode='cloud';return}
+      }catch(e){}
+    }
+    this.mode=lsSet('rf.test',1)?'local':'none';
+  },
+  async getProfile(){if(this.db){const s=await this.db.doc(this.base+'settings/profile').get();return s.exists?s.data():null}return lsGet('rf.profile')},
+  async setProfile(p){if(this.db)return this.db.doc(this.base+'settings/profile').set(p);if(!lsSet('rf.profile',p))throw new Error('no storage')},
+  async list(){if(this.db){const q=await this.db.collection(this.base+'invoices').get();return q.docs.map(d=>({...d.data(),id:d.data().id||d.id}))}return Object.values(lsGet('rf.invoices')||{})},
+  async save(v){if(this.db)return this.db.doc(this.base+'invoices/'+v.id).set(v);const a=lsGet('rf.invoices')||{};a[v.id]=v;if(!lsSet('rf.invoices',a))throw new Error('no storage')},
+  async del(id){if(this.db)return this.db.doc(this.base+'invoices/'+id).delete();const a=lsGet('rf.invoices')||{};delete a[id];lsSet('rf.invoices',a)}
+};
+
+/* ---------- helpers ---------- */
+const money=n=>{const s=Math.abs(n).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});return(n<0?'-':'')+(P.cur||'$')+s};
+function totals(v){
+  const items=v.items||[];
+  const sub=r2(items.reduce((a,i)=>a+num(i.q)*num(i.p),0));
+  const tsub=items.reduce((a,i)=>a+(i.t?num(i.q)*num(i.p):0),0);
+  const disc=Math.min(Math.max(num(v.disc),0),sub);
+  const base=sub?tsub-disc*(tsub/sub):0;
+  const tax=r2(base*num(v.tax)/100);
+  const total=r2(sub-disc+tax);
+  const paid=r2(num(v.paid));
+  const bal=r2(total-paid);
+  return{sub,disc,tax,total,paid,bal};
+}
+const statusOf=(v,t=totals(v))=>t.total>0&&t.bal<=0?'Paid':t.paid>0?'Partly paid':'Unpaid';
+let toastT;
+function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(toastT);toastT=setTimeout(()=>t.style.display='none',3200)}
+function setStatus(){
+  const where=store.mode==='cloud'?'Saved to your Claude account':store.mode==='local'?'Saved in this browser only':store.mode==='none'?'Saving is unavailable here':'Connecting to your saved invoices…';
+  $('status').textContent=where+(store.mode==='pending'?'':dirty?' · unsaved changes':inv.id?' · all changes saved':'');
+}
+function nextNum(){
+  let max=1000;
+  for(const v of list){const m=String(v.num||'').match(/(\d+)\s*$/);if(m)max=Math.max(max,+m[1])}
+  return (P.prefix??'')+(max+1);
+}
+function newInv(){
+  const d=today();
+  return{id:'',type:'invoice',num:nextNum(),date:d,due:addDays(d,num(P.days)||0),method:'',paid:0,disc:0,tax:num(P.tax),sig:false,
+    cust:{name:'',phone:'',email:'',addr:''},dev:{type:'Phone',model:'',serial:'',acc:'',issue:'',work:''},items:[{d:'',q:1,p:0,t:true}],notes:P.terms||''};
+}
+
+/* ---------- form <-> state ---------- */
+const FIELDS={d_num:'num',d_date:'date',d_due:'due',d_method:'method',d_disc:'disc',d_tax:'tax',d_paid:'paid',d_notes:'notes',
+  c_name:'cust.name',c_phone:'cust.phone',c_email:'cust.email',c_addr:'cust.addr',
+  v_type:'dev.type',v_model:'dev.model',v_serial:'dev.serial',v_acc:'dev.acc',v_issue:'dev.issue',v_work:'dev.work'};
+const getP=(o,p)=>p.split('.').reduce((a,k)=>a?.[k],o);
+const setP=(o,p,v)=>{const ks=p.split('.');let a=o;while(ks.length>1){const k=ks.shift();a=a[k]??(a[k]={})}a[ks[0]]=v};
+function fill(){
+  for(const[id,p] of Object.entries(FIELDS)){const v=getP(inv,p);$(id).value=v===0&&/disc|paid/.test(p)?'':(v??'')}
+  $('d_sig').checked=!!inv.sig;
+  $(inv.type==='receipt'?'t_rec':'t_inv').checked=true;
+  drawItems();typeUI();render();
+}
+function typeUI(){
+  const r=inv.type==='receipt';
+  $('dueBox').hidden=r;
+  $('paidLab').textContent=r?'Amount paid ($)':'Deposit / amount paid ($)';
+}
+function drawItems(){
+  $('items').innerHTML=inv.items.map((it,i)=>`<div class="it" data-i="${i}">
+    <input class="d" data-k="d" aria-label="Description, line ${i+1}" value="${esc(it.d)}" placeholder="Part or labor">
+    <input data-k="q" type="number" min="0" step="1" inputmode="decimal" aria-label="Quantity, line ${i+1}" value="${esc(it.q)}">
+    <input data-k="p" type="number" step="0.01" inputmode="decimal" aria-label="Price, line ${i+1}" value="${esc(it.p)}">
+    <span class="tx"><input data-k="t" type="checkbox" aria-label="Taxable, line ${i+1}" ${it.t?'checked':''}></span>
+    <button type="button" class="x ghost" data-del="${i}" aria-label="Remove line ${i+1}">×</button></div>`).join('');
+}
+function drawChips(){
+  const svc=String(P.services||'').split('\n').map(l=>{const[a,b]=l.split('|');return{d:(a||'').trim(),p:num(b)}}).filter(s=>s.d);
+  $('chips').innerHTML=svc.length?svc.map((s,i)=>`<button type="button" data-svc="${i}">${esc(s.d)}<b>${esc(money(s.p))}</b></button>`).join(''):'<span class="note">Add your services in Business details.</span>';
+  $('chips').svc=svc;
+}
+
+/* ---------- paper ---------- */
+function render(){
+  const t=totals(inv),r=inv.type==='receipt',st=statusOf(inv,t);
+  const biz=P.name||'Your business name';
+  const contact=[P.addr,[P.phone,P.email].filter(Boolean).join(' · '),P.web].filter(Boolean).join('\n');
+  const c=inv.cust,d=inv.dev;
+  const rows=inv.items.filter(i=>i.d||num(i.p)).map(i=>`<tr><td>${esc(i.d)}${i.t||!num(inv.tax)?'':' <span class="nt">(no tax)</span>'}</td><td class="n">${esc(num(i.q))}</td><td class="n">${esc(money(num(i.p)))}</td><td class="n">${esc(money(r2(num(i.q)*num(i.p))))}</td></tr>`).join('')||'<tr><td colspan="4" class="nt">No items yet</td></tr>';
+  const meta=[['Number',inv.num],['Date',fmtD(inv.date)],!r&&inv.due&&t.bal>0?['Due',fmtD(inv.due)]:null,inv.method?['Paid by',inv.method]:null,['Status',st]].filter(Boolean);
+  const devLine=[d.type,d.model].filter(Boolean).join(' · ');
+  $('paper').innerHTML=`
+  ${st==='Paid'?'<div class="stamp">PAID</div>':''}
+  <div class="ptop">
+    <div class="pbiz">${P.logo?`<img src="${esc(P.logo)}" alt="">`:''}<div class="nm">${esc(biz)}</div><div>${esc(contact)}</div></div>
+    <div class="pdoc"><div class="ty">${r?'Receipt':'Invoice'}</div><table>${meta.map(([k,v])=>`<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}</table></div>
+  </div>
+  <div class="pcols">
+    <div><h3>${r?'Received from':'Bill to'}</h3><div>${esc([c.name||'Customer name',c.phone,c.email,c.addr].filter(Boolean).join('\n'))}</div></div>
+    <div><h3>Device</h3><div>${esc([devLine,d.serial?'Serial / IMEI: '+d.serial:'',d.acc?'Accessories: '+d.acc:''].filter(Boolean).join('\n'))}</div></div>
+  </div>
+  ${d.issue?`<div class="pblk"><h3>Problem reported</h3><p>${esc(d.issue)}</p></div>`:''}
+  ${d.work?`<div class="pblk"><h3>Work performed</h3><p>${esc(d.work)}</p></div>`:''}
+  <table class="ptab"><thead><tr><th>Description</th><th class="n">Qty</th><th class="n">Price</th><th class="n">Amount</th></tr></thead><tbody>${rows}</tbody></table>
+  <div class="ptot"><table>
+    <tr><td>Subtotal</td><td>${esc(money(t.sub))}</td></tr>
+    ${t.disc?`<tr><td>Discount</td><td>-${esc(money(t.disc))}</td></tr>`:''}
+    ${num(inv.tax)?`<tr><td>Tax (${esc(num(inv.tax))}%)</td><td>${esc(money(t.tax))}</td></tr>`:''}
+    <tr class="big"><td>Total</td><td>${esc(money(t.total))}</td></tr>
+    ${t.paid?`<tr><td>${r?'Paid':'Paid / deposit'}</td><td>-${esc(money(t.paid))}</td></tr>`:''}
+    ${t.paid||!r?`<tr class="bal"><td>${t.bal<0?'Change / credit':'Balance due'}</td><td>${esc(money(Math.abs(t.bal)))}</td></tr>`:''}
+  </table></div>
+  ${inv.sig?'<div class="psig"><div>Customer signature</div><div>Date</div></div>':''}
+  ${P.thanks?`<div class="pthx">${esc(P.thanks)}</div>`:''}
+  ${inv.notes?`<div class="pfoot">${esc(inv.notes)}</div>`:''}`;
+  $('pvLab').textContent=(r?'Receipt':'Invoice')+' preview';
+  $('sample').hidden=!sample;
+  setStatus();
+}
+
+/* ---------- history ---------- */
+function drawList(){
+  const q=$('q').value.trim().toLowerCase();
+  const rows=list.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')||String(b.num).localeCompare(String(a.num),undefined,{numeric:true}))
+    .filter(v=>!q||[v.num,v.cust?.name,v.cust?.phone,v.dev?.model,v.dev?.type].join(' ').toLowerCase().includes(q));
+  let billed=0,owed=0;for(const v of list){const t=totals(v);billed+=t.total;if(t.bal>0)owed+=t.bal}
+  $('figs').innerHTML=list.length?`<div><b>${list.length}</b>saved</div><div><b>${esc(money(r2(billed)))}</b>total billed</div><div class="due"><b>${esc(money(r2(owed)))}</b>still owed</div>`:'';
+  if(!list.length){$('list').innerHTML=`<p class="empty">${store.mode==='pending'?'Loading…':'Nothing saved yet. Press Save to keep an invoice here.'}</p>`;return}
+  if(!rows.length){$('list').innerHTML='<p class="empty">No matches.</p>';return}
+  $('list').innerHTML=`<table class="list stack"><thead><tr><th>Number</th><th>Date</th><th>Customer</th><th>Device</th><th>Total</th><th>Status</th><th></th></tr></thead><tbody>${rows.map(v=>{
+    const t=totals(v),s=statusOf(v,t);
+    return`<tr class="${v.id===inv.id?'cur':''}"><td>${esc(v.num)}${v.type==='receipt'?' <span class="pill">Receipt</span>':''}</td><td>${esc(fmtD(v.date))}</td><td>${esc(v.cust?.name||'')}</td><td>${esc([v.dev?.type,v.dev?.model].filter(Boolean).join(' · '))}</td><td class="n">${esc(money(t.total))}</td><td><span class="pill ${s==='Paid'?'paid':s==='Partly paid'?'part':''}">${esc(s)}${s!=='Paid'&&t.bal>0&&t.paid?' · '+esc(money(t.bal))+' due':''}</span></td>
+    <td><div class="rowb"><button type="button" class="sm" data-open="${esc(v.id)}">Open</button><button type="button" class="sm ghost" data-dup="${esc(v.id)}">Copy</button><button type="button" class="sm ghost warn" data-rm="${esc(v.id)}">Delete</button></div></td></tr>`}).join('')}</tbody></table>`;
+}
+
+/* ---------- business profile form ---------- */
+const PF=['name','addr','phone','email','web','tax','cur','prefix','days','terms','thanks','services'];
+function fillProfile(){for(const k of PF)$('p_'+k).value=P[k]??'';logoUI()}
+function readProfile(){const o={...P};for(const k of PF)o[k]=$('p_'+k).value;o.tax=num(o.tax);o.days=num(o.days);return o}
+function logoUI(){$('logoPrev').hidden=!P.logo;if(P.logo)$('logoPrev').src=P.logo;$('bLogoX').hidden=!P.logo}
+
+/* ---------- actions ---------- */
+function markDirty(){dirty=JSON.stringify(inv)!==savedJSON;if(sample){sample=false}saveDraft()}
+let draftT;
+function saveDraft(){clearTimeout(draftT);draftT=setTimeout(()=>lsSet('rf.draft',{inv,dirty,sample}),400)}
+function load(v,asSaved){inv=JSON.parse(JSON.stringify(v));savedJSON=asSaved?JSON.stringify(inv):'';dirty=!asSaved&&false;sample=false;fill();drawList();saveDraft()}
+
+async function save(){
+  if(store.mode==='pending'){toast('Still connecting, try again in a moment.');return}
+  if(store.mode==='none'){toast('Saving is unavailable here. Use Download PDF or Copy as text.');return}
+  if(!inv.id)inv.id=uid();
+  inv.updated=new Date().toISOString();
+  $('bSave').disabled=true;
+  try{
+    await store.save(JSON.parse(JSON.stringify(inv)));
+    const i=list.findIndex(v=>v.id===inv.id);if(i>=0)list[i]=JSON.parse(JSON.stringify(inv));else list.push(JSON.parse(JSON.stringify(inv)));
+    savedJSON=JSON.stringify(inv);dirty=false;sample=false;toast('Saved '+inv.num);drawList();render();saveDraft();
+  }catch(e){toast('Could not save. Check your connection and try again.')}
+  $('bSave').disabled=false;
+}
+let newArm=0;
+function startNew(){
+  if(dirty&&Date.now()-newArm>4000){newArm=Date.now();$('bNew').textContent='Discard changes?';setTimeout(()=>$('bNew').textContent='New',4000);return}
+  $('bNew').textContent='New';newArm=0;
+  load(newInv(),false);dirty=false;setStatus();$('c_name').focus();
+}
+function asText(){
+  const t=totals(inv),r=inv.type==='receipt',c=inv.cust,d=inv.dev;
+  const L=[`${(P.name||'').trim()}`,`${r?'RECEIPT':'INVOICE'} ${inv.num} · ${fmtD(inv.date)}`,''];
+  if(c.name)L.push('Customer: '+c.name);
+  const dv=[d.type,d.model].filter(Boolean).join(' · ');if(dv)L.push('Device: '+dv+(d.serial?' (S/N '+d.serial+')':''));
+  if(d.issue)L.push('Problem: '+d.issue);if(d.work)L.push('Work done: '+d.work);
+  L.push('');
+  for(const i of inv.items)if(i.d||num(i.p))L.push(`${i.d}${num(i.q)!==1?' x'+num(i.q):''}: ${money(r2(num(i.q)*num(i.p)))}`);
+  L.push('','Subtotal: '+money(t.sub));if(t.disc)L.push('Discount: -'+money(t.disc));if(num(inv.tax))L.push(`Tax (${num(inv.tax)}%): `+money(t.tax));
+  L.push('Total: '+money(t.total));if(t.paid)L.push('Paid: '+money(t.paid)+(inv.method?' ('+inv.method+')':''));
+  if(t.bal>0)L.push('Balance due: '+money(t.bal)+(!r&&inv.due?' by '+fmtD(inv.due):''));else if(t.total>0)L.push('Status: PAID');
+  if(P.phone)L.push('',`Questions? ${P.phone}`);
+  if(P.thanks)L.push(P.thanks);
+  return L.join('\n').replace(/^\n+/,'');
+}
+const loadScript=src=>new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=rej;document.head.appendChild(s)});
+async function pdfBlob(){
+  if(!window.html2canvas)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
+  if(!window.jspdf)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+  const box=document.createElement('div');box.style.cssText='position:fixed;left:-10000px;top:0;width:816px';
+  const c=$('paper').cloneNode(true);c.removeAttribute('id');c.classList.add('pdf');box.appendChild(c);document.body.appendChild(box);
+  try{
+    await document.fonts?.ready;
+    const cv=await html2canvas(c,{scale:2,backgroundColor:'#ffffff',logging:false});
+    const pdf=new window.jspdf.jsPDF({unit:'pt',format:'letter'});
+    const W=612,H=792,h=cv.height*W/cv.width,img=cv.toDataURL('image/jpeg',.92);
+    let y=0;pdf.addImage(img,'JPEG',0,0,W,h);
+    while(h+y-H>1){y-=H;pdf.addPage();pdf.addImage(img,'JPEG',0,y,W,h)}
+    return pdf.output('blob');
+  }finally{box.remove()}
+}
+async function downloadPdf(){
+  const b=$('bPdf'),lbl=b.textContent;b.disabled=true;b.textContent='Making PDF…';
+  const name=((inv.type==='receipt'?'Receipt ':'Invoice ')+inv.num+(inv.cust.name?' '+inv.cust.name:'')).replace(/[\\/:*?"<>|]+/g,'').trim()+'.pdf';
+  try{
+    const blob=await pdfBlob();
+    if(standalone){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
+    else{
+      const dl=downloads||await window.claude.use('downloads');
+      if(!dl){toast('Downloads are not available in this view.');return}
+      await dl.save({filename:name,data:blob});toast('PDF saved');
+    }
+  }catch(e){if(e?.code==='declined')toast('Download cancelled');else toast('Could not make the PDF. Try again.')}
+  finally{b.disabled=false;b.textContent=lbl}
+}
+
+/* ---------- events ---------- */
+document.querySelector('.edit').addEventListener('input',e=>{
+  const el=e.target;
+  if(FIELDS[el.id]){const p=FIELDS[el.id];setP(inv,p,el.type==='number'?(el.value===''?0:num(el.value)):el.value)}
+  else if(el.name==='dtype'){
+    inv.type=el.value;
+    if(inv.type==='receipt'&&!num(inv.paid)){inv.paid=totals({...inv,paid:0}).total;$('d_paid').value=inv.paid||''}
+    typeUI();
+  }
+  else if(el.id==='d_sig')inv.sig=el.checked;
+  else if(el.dataset.k){const i=+el.closest('.it').dataset.i,k=el.dataset.k;inv.items[i][k]=k==='t'?el.checked:k==='d'?el.value:num(el.value)}
+  else return;
+  markDirty();render();
+});
+$('items').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b)return;inv.items.splice(+b.dataset.del,1);if(!inv.items.length)inv.items.push({d:'',q:1,p:0,t:true});drawItems();markDirty();render()});
+$('bAdd').addEventListener('click',()=>{inv.items.push({d:'',q:1,p:0,t:true});drawItems();markDirty();render();$('items').lastElementChild.querySelector('input').focus()});
+$('chips').addEventListener('click',e=>{const b=e.target.closest('[data-svc]');if(!b)return;const s=$('chips').svc[+b.dataset.svc];
+  const blank=inv.items.findIndex(i=>!i.d&&!num(i.p));const it={d:s.d,q:1,p:s.p,t:true};
+  if(blank>=0)inv.items[blank]=it;else inv.items.push(it);drawItems();markDirty();render()});
+$('bSave').addEventListener('click',save);
+$('bNew').addEventListener('click',startNew);
+$('bPdf').addEventListener('click',downloadPdf);
+$('bPrint').addEventListener('click',()=>{try{window.print()}catch{}});
+$('bCopy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(asText());toast('Copied. Paste it into a text or email.')}catch{toast('Copy was blocked by the browser.')}});
+$('q').addEventListener('input',drawList);
+$('list').addEventListener('click',async e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const id=b.dataset.open||b.dataset.dup||b.dataset.rm,v=list.find(x=>x.id===id);if(!v)return;
+  if(b.dataset.open){if(dirty&&!b.dataset.armed){b.dataset.armed=1;b.textContent='Discard edits?';setTimeout(()=>{delete b.dataset.armed;b.textContent='Open'},4000);return}load(v,true);dirty=false;setStatus();scrollTo({top:0,behavior:'smooth'})}
+  else if(b.dataset.dup){const c=JSON.parse(JSON.stringify(v));c.id='';c.num=nextNum();c.date=today();c.due=addDays(c.date,num(P.days)||0);c.paid=0;c.method='';c.type='invoice';load(c,false);dirty=true;setStatus();scrollTo({top:0,behavior:'smooth'});toast('Copied to a new invoice. Save to keep it.')}
+  else if(b.dataset.rm){
+    if(!b.dataset.armed){b.dataset.armed=1;b.textContent='Delete for good?';setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.textContent='Delete'}},4000);return}
+    try{await store.del(id);list=list.filter(x=>x.id!==id);if(inv.id===id){inv.id='';dirty=true}drawList();setStatus();toast('Deleted '+v.num)}catch{toast('Could not delete. Try again.')}
+  }
+});
+$('bBiz').addEventListener('click',async()=>{
+  if(store.mode==='pending'||store.mode==='none'){toast(store.mode==='none'?'Saving is unavailable here.':'Still connecting, try again in a moment.');return}
+  const np=readProfile();
+  try{await store.setProfile(np);P=np;profileSaved=true;$('hint').hidden=true;drawChips();render();drawList();toast('Business details saved')}catch{toast('Could not save business details.')}
+});
+$('biz').addEventListener('input',e=>{if(e.target.id==='p_logo')return;const np=readProfile();P=np;drawChips();render()});
+$('p_logo').addEventListener('change',e=>{
+  const f=e.target.files?.[0];if(!f)return;const img=new Image();const url=URL.createObjectURL(f);
+  img.onload=()=>{const sc=Math.min(1,400/img.width,160/img.height);const c=document.createElement('canvas');c.width=Math.round(img.width*sc);c.height=Math.round(img.height*sc);
+    c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);P.logo=c.toDataURL('image/png');if(P.logo.length>150000)P.logo=(()=>{const k=document.createElement('canvas');k.width=c.width;k.height=c.height;const x=k.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,k.width,k.height);x.drawImage(c,0,0);return k.toDataURL('image/jpeg',.85)})();
+    logoUI();render();toast('Logo added. Press Save business details to keep it.')};
+  img.onerror=()=>toast('That file is not an image this browser can read.');img.src=url;e.target.value='';
+});
+$('bLogoX').addEventListener('click',()=>{P.logo='';logoUI();render();toast('Logo removed. Press Save business details to keep it.')});
+addEventListener('claude:export',e=>e.detail.setRows('#list',list.map(v=>{const t=totals(v);return{Number:v.num,Type:v.type,Date:v.date,Customer:v.cust?.name||'',Phone:v.cust?.phone||'',Device:[v.dev?.type,v.dev?.model].filter(Boolean).join(' '),Total:t.total.toFixed(2),Paid:t.paid.toFixed(2),Balance:t.bal.toFixed(2),Status:statusOf(v,t)}})));
+
+/* ---------- start ---------- */
+async function boot(){
+  await store.init();
+  try{const p=await store.getProfile();if(p){P={...DEF,...p};profileSaved=true}}catch{}
+  try{list=await store.list()}catch{list=[];toast('Could not load saved invoices.')}
+  if(!profileSaved){$('hint').hidden=false}
+  fillProfile();drawChips();
+  if(!inv.id&&!dirty&&!sample){const n=newInv();inv.num=n.num;inv.tax=n.tax;inv.notes=n.notes;inv.due=addDays(inv.date,num(P.days)||0);fill()}
+  if(sample&&list.length){load(newInv(),false)}
+  if(inv.id){const s=list.find(v=>v.id===inv.id);if(s)savedJSON=JSON.stringify(s);dirty=JSON.stringify(inv)!==savedJSON}
+  render();drawList();
+  if(!standalone){try{downloads=await window.claude.use('downloads')}catch{}if(!downloads)$('bPdf').hidden=true}
+}
+function start(d){
+  const dr=d?.inv?d:lsGet('rf.draft');
+  if(dr?.inv){inv=dr.inv;dirty=!!dr.dirty;sample=!!dr.sample}else{inv=JSON.parse(JSON.stringify(SAMPLE));sample=true}
+  if(d?.pf){P={...P,...d.pf}}
+  if(standalone)$('bPrint').hidden=false;
+  fillProfile();drawChips();fill();drawList();
+  window.claude?.hot?.snapshot?.(()=>({inv,dirty,sample,pf:readProfile()}));
+  boot();
+}
+const H=window.claude?.hot;
+H?.ready?H.ready(start):start(H?.data??{});
+}
+</script>
+</body>
+</html>
