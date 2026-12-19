@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Repair invoice maker</title>
-<meta name="claude:search" content="An invoice and receipt generator for a phone, computer and game console repair shop. Fill in the customer, the device, the issue and the repair line items, and a printable invoice or paid receipt updates live beside the form, with tax, discounts, deposits and balance due. Saves your business details and a searchable history of invoices, and downloads each one as a PDF. Also known as a billing tool, receipt maker or repair ticket.">
+<meta name="claude:search" content="An invoice and receipt generator for a phone, computer and game console repair shop. Fill in the customer, the device, the issue and the repair line items, and a printable invoice or paid receipt updates live beside the form, with tax, discounts, deposits and balance due. A price list holds one labor price per repair and a part price per device model, so tapping a repair fills in both. Saves your business details and a searchable history of invoices, and downloads each one as a PDF. Also known as a billing tool, receipt maker or repair ticket.">
 <link rel="stylesheet" href="fonts/fonts.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -53,6 +53,21 @@ input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--teal
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 14px}
 .chips button{min-height:36px;font-weight:500;font-size:14px;background:var(--soft);border-color:transparent}
 .chips b{color:var(--tl);margin-left:6px}
+.chips button.add{background:transparent;border:1px dashed var(--tl);color:var(--tl)}
+.it .upd{grid-column:1/-1;justify-self:start;min-height:36px;font-size:14px;color:var(--tl);border-style:dashed;margin-bottom:4px}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 4px}
+.tabs button{min-height:40px;font-size:15px}
+.tabs button[aria-pressed=true]{background:var(--teal);color:#fff;border-color:var(--teal)}
+h3.sub{font:600 16px/1.3 Inter,sans-serif;margin:18px 0 8px}
+.rr{display:grid;grid-template-columns:minmax(0,1fr) 110px auto;gap:8px;margin-bottom:8px;align-items:center}
+.rr .lab{font-size:13px}
+table.grid{border-collapse:separate;border-spacing:0;font-size:14px}
+table.grid th,table.grid td{padding:4px;border-bottom:1px solid var(--line);vertical-align:middle}
+table.grid thead th{font-size:13px;color:var(--mute);font-weight:600;text-align:left;min-width:96px;line-height:1.25;vertical-align:bottom}
+table.grid tbody th{position:sticky;left:0;background:var(--bg);z-index:1}
+table.grid tbody th input{width:170px}
+table.grid td input{width:96px}
+table.grid .x,.rr .x{width:auto;min-width:44px;padding:0 10px;font-size:15px}
 .items{display:grid;gap:8px}
 .it{display:grid;grid-template-columns:minmax(0,1fr) 70px 104px 44px 44px;gap:8px;align-items:center}
 .it .tx{display:flex;justify-content:center}
@@ -190,7 +205,7 @@ table.list tr.cur td{background:var(--soft)}
       <div class="g">
         <div class="f"><label for="v_type">Type</label>
           <select id="v_type"><option>Phone</option><option>Tablet</option><option>Laptop</option><option>Desktop PC</option><option>Game console</option><option>Controller</option><option>Handheld console</option><option>Other</option></select></div>
-        <div class="f"><label for="v_model">Make and model</label><input id="v_model" autocomplete="off"></div>
+        <div class="f"><label for="v_model">Make and model</label><input id="v_model" autocomplete="off" list="modelList"><datalist id="modelList"></datalist></div>
         <div class="f"><label for="v_serial">Serial / IMEI</label><input id="v_serial" autocomplete="off"></div>
         <div class="f"><label for="v_acc">Accessories received</label><input id="v_acc" autocomplete="off"></div>
         <div class="f wide"><label for="v_issue">Problem reported</label><textarea id="v_issue" rows="2"></textarea></div>
@@ -200,8 +215,7 @@ table.list tr.cur td{background:var(--soft)}
 
     <section>
       <h2>Parts and labor</h2>
-      <div class="lab">Quick add from your services</div>
-      <div class="chips" id="chips"></div>
+      <div id="quick"></div>
       <div class="items">
         <div class="it ih"><span>Description</span><span>Qty</span><span>Price</span><span>Tax</span><span></span></div>
         <div id="items" class="items"></div>
@@ -239,9 +253,26 @@ table.list tr.cur td{background:var(--soft)}
           <div class="logo-row"><img id="logoPrev" alt="Logo preview" hidden><label class="chk" style="color:var(--tl);font-weight:600;cursor:pointer"><input type="file" id="p_logo" accept="image/*" style="width:auto;min-height:0;border:0;padding:0;font-size:14px"></label><button type="button" id="bLogoX" class="sm ghost" hidden>Remove logo</button></div></div>
         <div class="f wide"><label for="p_terms">Default notes and warranty</label><textarea id="p_terms" rows="4"></textarea></div>
         <div class="f wide"><label for="p_thanks">Closing line</label><input id="p_thanks"></div>
-        <div class="f wide"><label for="p_services">Your services and prices, one per line as “Name | price”</label><textarea id="p_services" rows="8"></textarea></div>
+        <div class="f wide"><label for="p_services">Other services with one price for every device, one per line as “Name | price”</label><textarea id="p_services" rows="8"></textarea></div>
       </div>
       <p><button type="button" id="bBiz" class="pri">Save business details</button></p>
+    </details>
+
+    <details class="biz" id="cat">
+      <summary>Price list</summary>
+      <p class="note">Each repair has one labor price. Each model has its own part price for each repair. On an invoice the customer pays part + labor. Leave a part price blank if you don't do that repair on that model. <span id="catSample">The prices filled in to start are examples: replace them with yours.</span></p>
+      <div class="tabs" id="catTabs"></div>
+      <h3 class="sub">Repairs and labor price</h3>
+      <div id="catRepairs"></div>
+      <button type="button" id="bAddRepair" class="sm">Add repair</button>
+      <h3 class="sub">Models and part prices</h3>
+      <div class="scroll"><table class="grid" id="catGrid"></table></div>
+      <p><button type="button" id="bAddModel" class="sm">Add model</button></p>
+      <div class="g">
+        <label class="chk"><input type="checkbox" id="p_combine"> Show part and labor as one line on invoices</label>
+        <label class="chk"><input type="checkbox" id="p_taxlabor"> Charge tax on labor</label>
+      </div>
+      <p><button type="button" id="bCat" class="pri">Save price list</button></p>
     </details>
   </div>
 
@@ -290,12 +321,40 @@ const FS=native?cap.registerPlugin('Filesystem'):null,SH=native?cap.registerPlug
 const DEF={name:'',addr:'',phone:'',email:'',web:'',tax:0,cur:'$',prefix:'INV-',days:14,logo:'',
 terms:'90-day warranty on parts and labor from the date of repair. Warranty does not cover new physical or liquid damage, or devices opened by others. Devices not picked up within 30 days of notice may be recycled.',
 thanks:'Thank you for your business!',
-services:['Diagnostic fee | 35','Phone screen replacement | 129','Phone battery replacement | 79','Charging port repair | 69','Back glass replacement | 99','Console HDMI port repair | 99','Console cleaning and thermal paste | 59','Controller stick drift repair | 39','Laptop screen replacement | 149','Laptop keyboard replacement | 89','SSD upgrade (labor) | 59','Virus removal / OS reinstall | 79','Data backup and transfer | 49'].join('\n')};
+services:['Diagnostic fee | 35','Data backup and transfer | 49','Virus removal / OS reinstall | 79','Software update and setup | 39','Screen protector installed | 15','Rush same-day service | 25'].join('\n'),
+combine:false,taxLabor:false,catalog:sampleCatalog()};
+// Starting price list. Every price here is an example for the shop to replace.
+function sampleCatalog(){
+  const c={sample:true,repairs:[],models:[],parts:{}};
+  const add=(g,repairs,models)=>{
+    const rs=repairs.map(([name,labor])=>{const r={id:'r'+(c.repairs.length+1),g,name,labor};c.repairs.push(r);return r});
+    for(const[name,...prices] of models){const m={id:'m'+(c.models.length+1),g,name};c.models.push(m);prices.forEach((p,i)=>{if(p!=null)c.parts[m.id+'|'+rs[i].id]=p})}
+  };
+  add('Phones',[['Screen replacement',45],['Battery replacement',30],['Charging port',35],['Back glass',50],['Rear camera',30]],[
+    ['iPhone 11',45,25,20,15,35],['iPhone 12',75,30,22,18,45],['iPhone 13',90,32,25,20,55],['iPhone 14',110,35,28,25,65],['iPhone 15',140,40,30,30,80],
+    ['Galaxy S21',95,25,15,20,40],['Galaxy S22',120,28,18,22,45],['Galaxy S23',150,30,20,25,55],['Pixel 7',85,28,18,20,40]]);
+  add('Tablets',[['Screen replacement',50],['Battery replacement',45],['Charging port',40]],[['iPad 9th gen',55,35,20],['iPad Air 4',160,45,25],['Galaxy Tab A8',60,30,18]]);
+  add('Computers',[['Screen replacement',60],['Keyboard replacement',50],['Battery replacement',35],['SSD upgrade',40],['Fan replacement',40]],[
+    ['MacBook Air M1',220,110,75,null,null],['MacBook Pro 13 inch',260,130,95,null,40],['Dell Inspiron 15',85,40,45,60,20],['HP Pavilion 15',80,38,40,60,20],['Gaming desktop',null,null,null,60,25]]);
+  add('Consoles',[['HDMI port',75],['Cleaning and thermal paste',45],['Disc drive repair',50],['Power supply',45]],[
+    ['PlayStation 5',18,8,55,70],['PlayStation 4 Pro',12,8,40,45],['Xbox Series X',15,8,50,70],['Xbox One S',12,8,35,40],['Nintendo Switch',null,8,null,null],['Nintendo Switch OLED',null,8,null,null]]);
+  add('Controllers',[['Stick drift',25],['Button or trigger repair',20],['Battery replacement',15]],[
+    ['DualSense (PS5)',12,8,15],['DualShock 4 (PS4)',8,6,12],['Xbox controller',10,6,null],['Joy-Con (pair)',12,6,null],['Switch Pro controller',12,8,15]]);
+  return c;
+}
+const GROUPS=['Phones','Tablets','Computers','Consoles','Controllers'];
+const GROUP_OF={Phone:'Phones',Tablet:'Tablets',Laptop:'Computers','Desktop PC':'Computers','Game console':'Consoles','Handheld console':'Consoles',Controller:'Controllers'};
+const norm=t=>String(t||'').trim().toLowerCase().replace(/\s+/g,' ');
+const cat=()=>P.catalog||(P.catalog={repairs:[],models:[],parts:{}});
+const groupNow=()=>GROUP_OF[inv.dev.type];
+const modelBy=(name,g)=>cat().models.find(m=>m.g===g&&norm(m.name)===norm(name));
+const partOf=(m,r)=>{const v=cat().parts[m+'|'+r];return v==null||v===''?null:num(v)};
+let catGroup='Phones';
 let P={...DEF},profileSaved=false;
 
 const SAMPLE={id:'',type:'invoice',num:'INV-1001',date:today(),due:addDays(today(),14),method:'',paid:50,disc:0,tax:7,sig:true,
 cust:{name:'Jordan Reyes',phone:'(555) 555-0142',email:'',addr:''},
-dev:{type:'Game console',model:'PlayStation 5 disc edition',serial:'',acc:'Power cable',issue:'No picture on TV. Console powers on, HDMI port looks bent.',work:'Replaced HDMI port and retimer chip. Cleaned fan and replaced thermal paste. Tested 2 hours.'},
+dev:{type:'Game console',model:'PlayStation 5',serial:'',acc:'Power cable',issue:'No picture on TV. Console powers on, HDMI port looks bent.',work:'Replaced HDMI port and retimer chip. Cleaned fan and replaced thermal paste. Tested 2 hours.'},
 items:[{d:'HDMI port replacement (part)',q:1,p:24.99,t:true},{d:'Board-level soldering labor',q:1,p:85,t:false},{d:'Console cleaning and thermal paste',q:1,p:59,t:false}],
 notes:DEF.terms};
 
@@ -374,13 +433,60 @@ function drawItems(){
     <input data-k="q" type="number" min="0" step="1" inputmode="decimal" aria-label="Quantity, line ${i+1}" value="${esc(it.q)}">
     <input data-k="p" type="number" step="0.01" inputmode="decimal" aria-label="Price, line ${i+1}" value="${esc(it.p)}">
     <span class="tx"><input data-k="t" type="checkbox" aria-label="Taxable, line ${i+1}" ${it.t?'checked':''}></span>
-    <button type="button" class="x ghost" data-del="${i}" aria-label="Remove line ${i+1}">×</button></div>`).join('');
+    <button type="button" class="x ghost" data-del="${i}" aria-label="Remove line ${i+1}">×</button>
+    <button type="button" class="upd sm ghost" data-upd="${i}" hidden></button></div>`).join('');
+  updBtns();
 }
 function drawChips(){
   const svc=String(P.services||'').split('\n').map(l=>{const[a,b]=l.split('|');return{d:(a||'').trim(),p:num(b)}}).filter(s=>s.d);
-  $('chips').innerHTML=svc.length?svc.map((s,i)=>`<button type="button" data-svc="${i}">${esc(s.d)}<b>${esc(money(s.p))}</b></button>`).join(''):'<span class="note">Add your services in Business details.</span>';
-  $('chips').svc=svc;
+  const g=groupNow(),typed=(inv.dev.model||'').trim(),m=g&&typed?modelBy(typed,g):null;
+  const reps=g?cat().repairs.filter(r=>r.g===g&&r.name):[];
+  let h='';
+  if(g){
+    h+=`<div class="lab">${esc(g.replace(/s$/,''))} repairs${m?' for '+esc(m.name):''}</div><div class="chips">`;
+    h+=reps.map(r=>{const p=m?partOf(m.id,r.id):null;const price=m&&p!=null?money(r2(p+num(r.labor))):'labor '+money(num(r.labor))+(m?' + part':'');return`<button type="button" data-rep="${esc(r.id)}">${esc(r.name)}<b>${esc(price)}</b></button>`}).join('');
+    if(typed&&!m)h+=`<button type="button" class="add" data-addmodel="1">Add “${esc(typed)}” to price list</button>`;
+    h+='</div>';
+    if(!typed)h+='<p class="note" style="margin:-8px 0 12px">Type the model under Device to see its part prices.</p>';
+    else if(!reps.length)h+='<p class="note" style="margin:-8px 0 12px">No repairs for '+esc(g)+' yet. Add them in Price list.</p>';
+  }
+  h+=`<div class="lab">Other services</div><div class="chips">${svc.length?svc.map((s,i)=>`<button type="button" data-svc="${i}">${esc(s.d)}<b>${esc(money(s.p))}</b></button>`).join(''):'<span class="note">Add flat-price services in Business details.</span>'}</div>`;
+  $('quick').innerHTML=h;$('quick').svc=svc;
+  $('modelList').innerHTML=g?cat().models.filter(x=>x.g===g).map(x=>`<option value="${esc(x.name)}">`).join(''):'';
+  updBtns();
 }
+// A line from the price list whose part price differs from the list offers to save it there.
+function updTarget(it){
+  const s=it?.src;if(!s||!s.m||s.k==='labor')return null;
+  const m=cat().models.find(x=>x.id===s.m),r=cat().repairs.find(x=>x.id===s.r);if(!m||!r)return null;
+  const part=r2(s.k==='both'?num(it.p)-num(r.labor):num(it.p));
+  if(part<=0||partOf(m.id,r.id)===part)return null;
+  return{m,r,part};
+}
+function updBtns(){
+  document.querySelectorAll('#items .it').forEach(row=>{const t=updTarget(inv.items[+row.dataset.i]),b=row.querySelector('.upd');if(!b)return;b.hidden=!t;if(t)b.textContent=`Save ${money(t.part)} as the ${t.m.name} ${t.r.name.toLowerCase()} part price`});
+}
+function addLine(it){const blank=inv.items.findIndex(i=>!i.d&&!num(i.p));if(blank>=0)inv.items[blank]=it;else inv.items.push(it)}
+function addRepair(r){
+  const g=groupNow(),typed=(inv.dev.model||'').trim(),m=typed?modelBy(typed,g):null,part=m?partOf(m.id,r.id):null,mn=m?m.name:typed;
+  if(P.combine)addLine({d:r.name+(mn?' – '+mn:''),q:1,p:r2((part??0)+num(r.labor)),t:true,src:{m:m?.id,r:r.id,k:'both'}});
+  else{
+    addLine({d:r.name+' part'+(mn?' – '+mn:''),q:1,p:part??0,t:true,src:{m:m?.id,r:r.id,k:'part'}});
+    addLine({d:r.name+' labor',q:1,p:num(r.labor),t:!!P.taxLabor,src:{r:r.id,k:'labor'}});
+  }
+  drawItems();markDirty();render();
+  if(part==null){toast(m?`No ${r.name.toLowerCase()} part price for ${m.name} yet. Type it in on the part line.`:'Type the part price on the part line.')}
+}
+/* ---------- price list editor ---------- */
+function drawCat(){
+  const c=cat(),reps=c.repairs.filter(r=>r.g===catGroup),mods=c.models.filter(m=>m.g===catGroup);
+  $('catSample').hidden=!c.sample;
+  $('catTabs').innerHTML=GROUPS.map(g=>`<button type="button" data-g="${g}" aria-pressed="${g===catGroup}">${g}</button>`).join('');
+  $('catRepairs').innerHTML=reps.length?`<div class="rr lab"><span>Repair</span><span>Labor (${esc(P.cur||'$')})</span><span></span></div>`+reps.map(r=>`<div class="rr" data-r="${esc(r.id)}"><input data-f="name" aria-label="Repair name" value="${esc(r.name)}"><input data-f="labor" type="number" min="0" step="0.01" inputmode="decimal" aria-label="Labor price for ${esc(r.name)}" value="${esc(r.labor)}"><button type="button" class="x ghost" data-x="1" aria-label="Delete ${esc(r.name)}">×</button></div>`).join(''):'<p class="note">No repairs in this group yet.</p>';
+  $('catGrid').innerHTML=`<thead><tr><th>Model</th>${reps.map(r=>`<th>${esc(r.name||'New repair')} part</th>`).join('')}<th></th></tr></thead><tbody>${mods.map(m=>`<tr data-m="${esc(m.id)}"><th><input data-f="name" aria-label="Model name" value="${esc(m.name)}"></th>${reps.map(r=>{const v=c.parts[m.id+'|'+r.id];return`<td><input data-p="${esc(r.id)}" type="number" min="0" step="0.01" inputmode="decimal" aria-label="${esc(m.name)} ${esc(r.name)} part price" value="${v==null?'':esc(v)}"></td>`}).join('')}<td><button type="button" class="x ghost" data-x="1" aria-label="Delete ${esc(m.name)}">×</button></td></tr>`).join('')||`<tr><td class="note" colspan="${reps.length+2}">No models in this group yet.</td></tr>`}</tbody>`;
+}
+function armed(b,msg){if(b.dataset.armed)return true;const t=b.textContent;b.dataset.armed=1;b.textContent=msg;setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.textContent=t}},4000);return false}
+const cid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
 
 /* ---------- paper ---------- */
 function render(){
@@ -437,8 +543,8 @@ function drawList(){
 
 /* ---------- business profile form ---------- */
 const PF=['name','addr','phone','email','web','tax','cur','prefix','days','terms','thanks','services'];
-function fillProfile(){for(const k of PF)$('p_'+k).value=P[k]??'';logoUI()}
-function readProfile(){const o={...P};for(const k of PF)o[k]=$('p_'+k).value;o.tax=num(o.tax);o.days=num(o.days);return o}
+function fillProfile(){for(const k of PF)$('p_'+k).value=P[k]??'';$('p_combine').checked=!!P.combine;$('p_taxlabor').checked=!!P.taxLabor;logoUI();drawCat()}
+function readProfile(){const o={...P};for(const k of PF)o[k]=$('p_'+k).value;o.tax=num(o.tax);o.days=num(o.days);o.combine=$('p_combine').checked;o.taxLabor=$('p_taxlabor').checked;return o}
 function logoUI(){$('logoPrev').hidden=!P.logo;if(P.logo)$('logoPrev').src=P.logo;$('bLogoX').hidden=!P.logo}
 
 /* ---------- actions ---------- */
@@ -529,13 +635,47 @@ document.querySelector('.edit').addEventListener('input',e=>{
   else if(el.id==='d_sig')inv.sig=el.checked;
   else if(el.dataset.k){const i=+el.closest('.it').dataset.i,k=el.dataset.k;inv.items[i][k]=k==='t'?el.checked:k==='d'?el.value:num(el.value)}
   else return;
+  if(el.id==='v_type'||el.id==='v_model')drawChips();else if(el.dataset.k==='p'||el.dataset.k==='q')updBtns();
   markDirty();render();
 });
-$('items').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b)return;inv.items.splice(+b.dataset.del,1);if(!inv.items.length)inv.items.push({d:'',q:1,p:0,t:true});drawItems();markDirty();render()});
+$('items').addEventListener('click',async e=>{
+  const u=e.target.closest('[data-upd]');
+  if(u){const t=updTarget(inv.items[+u.dataset.upd]);if(!t)return;cat().parts[t.m.id+'|'+t.r.id]=t.part;await saveProfile(`Saved: ${t.m.name} ${t.r.name.toLowerCase()} part ${money(t.part)}`);drawCat();drawChips();return}
+  const b=e.target.closest('[data-del]');if(!b)return;inv.items.splice(+b.dataset.del,1);if(!inv.items.length)inv.items.push({d:'',q:1,p:0,t:true});drawItems();markDirty();render()});
 $('bAdd').addEventListener('click',()=>{inv.items.push({d:'',q:1,p:0,t:true});drawItems();markDirty();render();$('items').lastElementChild.querySelector('input').focus()});
-$('chips').addEventListener('click',e=>{const b=e.target.closest('[data-svc]');if(!b)return;const s=$('chips').svc[+b.dataset.svc];
-  const blank=inv.items.findIndex(i=>!i.d&&!num(i.p));const it={d:s.d,q:1,p:s.p,t:true};
-  if(blank>=0)inv.items[blank]=it;else inv.items.push(it);drawItems();markDirty();render()});
+$('quick').addEventListener('click',async e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.svc){const s=$('quick').svc[+b.dataset.svc];addLine({d:s.d,q:1,p:s.p,t:true});drawItems();markDirty();render()}
+  else if(b.dataset.rep){const r=cat().repairs.find(x=>x.id===b.dataset.rep);if(r)addRepair(r)}
+  else if(b.dataset.addmodel){
+    const g=groupNow(),name=(inv.dev.model||'').trim();if(!g||!name)return;
+    const m={id:cid('m'),g,name};cat().models.push(m);
+    for(const it of inv.items)if(it.src&&!it.src.m&&it.src.k!=='labor'&&cat().repairs.some(r=>r.id===it.src.r&&r.g===g))it.src.m=m.id;
+    await saveProfile(`Added ${name} to your price list`);catGroup=g;drawCat();drawChips();markDirty();
+  }
+});
+// price list editing
+$('catTabs').addEventListener('click',e=>{const b=e.target.closest('[data-g]');if(b){catGroup=b.dataset.g;drawCat()}});
+$('cat').addEventListener('input',e=>{
+  const el=e.target,c=cat();
+  if(el.id==='p_combine'){P.combine=el.checked;return}
+  if(el.id==='p_taxlabor'){P.taxLabor=el.checked;return}
+  const rr=el.closest('.rr'),tr=el.closest('tr[data-m]');
+  if(rr){const r=c.repairs.find(x=>x.id===rr.dataset.r);if(!r)return;if(el.dataset.f==='labor')r.labor=num(el.value);else{r.name=el.value;const th=$('catGrid').querySelectorAll('thead th')[c.repairs.filter(x=>x.g===catGroup).indexOf(r)+1];if(th)th.textContent=(r.name||'New repair')+' part'}}
+  else if(tr){const m=c.models.find(x=>x.id===tr.dataset.m);if(!m)return;if(el.dataset.f==='name')m.name=el.value;else if(el.dataset.p){const k=m.id+'|'+el.dataset.p;if(el.value==='')delete c.parts[k];else c.parts[k]=num(el.value)}}
+  else return;
+  drawChips();
+});
+$('cat').addEventListener('click',e=>{
+  const b=e.target.closest('[data-x]');if(!b)return;const c=cat();
+  const rr=b.closest('.rr'),tr=b.closest('tr[data-m]');
+  if(rr){const r=c.repairs.find(x=>x.id===rr.dataset.r);if(!r||!armed(b,'Delete?'))return;c.repairs=c.repairs.filter(x=>x!==r);for(const k in c.parts)if(k.endsWith('|'+r.id))delete c.parts[k]}
+  else if(tr){const m=c.models.find(x=>x.id===tr.dataset.m);if(!m||!armed(b,'Delete?'))return;c.models=c.models.filter(x=>x!==m);for(const k in c.parts)if(k.startsWith(m.id+'|'))delete c.parts[k]}
+  drawCat();drawChips();
+});
+$('bAddRepair').addEventListener('click',()=>{cat().repairs.push({id:cid('r'),g:catGroup,name:'',labor:0});drawCat();const rs=$('catRepairs').querySelectorAll('.rr[data-r] input[data-f=name]');rs[rs.length-1]?.focus()});
+$('bAddModel').addEventListener('click',()=>{cat().models.push({id:cid('m'),g:catGroup,name:''});drawCat();const ms=$('catGrid').querySelectorAll('tbody th input');ms[ms.length-1]?.focus()});
+$('bCat').addEventListener('click',()=>{cat().sample=false;saveProfile('Price list saved').then(()=>drawCat())});
 $('bSave').addEventListener('click',save);
 $('bNew').addEventListener('click',startNew);
 $('bPdf').addEventListener('click',downloadPdf);
@@ -552,11 +692,12 @@ $('list').addEventListener('click',async e=>{
     try{await store.del(id);list=list.filter(x=>x.id!==id);if(inv.id===id){inv.id='';dirty=true}drawList();setStatus();toast('Deleted '+v.num)}catch{toast('Could not delete. Try again.')}
   }
 });
-$('bBiz').addEventListener('click',async()=>{
-  if(store.mode==='pending'||store.mode==='none'){toast(store.mode==='none'?'Saving is unavailable here.':'Still connecting, try again in a moment.');return}
+async function saveProfile(msg){
+  if(store.mode==='pending'||store.mode==='none'){toast(store.mode==='none'?'Saving is unavailable here.':'Still connecting, try again in a moment.');return false}
   const np=readProfile();
-  try{await store.setProfile(np);P=np;profileSaved=true;$('hint').hidden=true;drawChips();render();drawList();toast('Business details saved')}catch{toast('Could not save business details.')}
-});
+  try{await store.setProfile(JSON.parse(JSON.stringify(np)));P=np;profileSaved=true;$('hint').hidden=true;drawChips();render();drawList();toast(msg);return true}catch{toast('Could not save. Try again.');return false}
+}
+$('bBiz').addEventListener('click',()=>saveProfile('Business details saved'));
 $('biz').addEventListener('input',e=>{if(e.target.id==='p_logo')return;const np=readProfile();P=np;drawChips();render()});
 $('p_logo').addEventListener('change',e=>{
   const f=e.target.files?.[0];if(!f)return;const img=new Image();const url=URL.createObjectURL(f);

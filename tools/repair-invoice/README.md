@@ -3,6 +3,15 @@
 An invoice and receipt maker for phone, computer and game console repairs.
 `index.html` is the whole app: open it in a browser, or install the Android app built from it.
 
+## Price list
+
+**Price list** (below Business details) holds one labor price for each repair and a part price for each
+model, grouped as phones, tablets, computers, consoles and controllers. On an invoice, type the model
+under Device and tap a repair: it adds the part at that model's price and the labor line. Labor lines
+are untaxed unless you tick **Charge tax on labor**, and **Show part and labor as one line** merges them.
+If a model or part price is missing, type it on the invoice and tap **Save … as the part price** or
+**Add “model” to price list**. Flat-price items such as a diagnostic fee live in Business details.
+
 ## Get the Android app
 
 Every push that changes this folder builds the app on GitHub and attaches it to the
