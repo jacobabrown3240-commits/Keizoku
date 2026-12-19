@@ -1,0 +1,41 @@
+# Repair Invoices
+
+An invoice and receipt maker for phone, computer and game console repairs.
+`index.html` is the whole app: open it in a browser, or install the Android app built from it.
+
+## Get the Android app
+
+Every push that changes this folder builds the app on GitHub and attaches it to the
+**repair-invoices-latest** release (the repo's Releases page). On your Android phone:
+
+1. Open the release page and tap **RepairInvoices.apk** to download it.
+2. Open the downloaded file. Android asks you to allow installs from your browser or Files app the first time; allow it.
+3. Tap **Install**.
+
+Installing a newer build over the old one keeps your invoices, because every build is signed
+with the same key (`android/app/repair-invoices.keystore`). Don't change or delete that key:
+an APK signed with a different key can't update the installed app, and uninstalling first
+deletes the invoices on the phone.
+
+In the app, **Share PDF** and **Send as text** open Android's share sheet (Messages, WhatsApp,
+Gmail, Drive…). Invoices are stored on the phone only, so use **Back up everything** now and then
+and keep the file somewhere safe, such as Google Drive. **Restore from backup** brings them back.
+
+## Build it yourself
+
+You need Node 20+ and [Android Studio](https://developer.android.com/studio).
+
+```sh
+npm install
+npm run android:sync   # copies the page, PDF libraries and fonts into www/ and the Android project
+npm run android:open   # opens Android Studio; press ▶ Run with your phone plugged in
+npm run android:apk    # or build the APK from the command line (needs the Android SDK)
+```
+
+Run `npm run android:sync` again after every change to `index.html`.
+`node scripts/icons.cjs` redraws the launcher icons and splash screens.
+
+## The same page elsewhere
+
+- Opened from a file in a browser, it saves invoices in that browser and adds a Print button.
+- As a Claude artifact, it saves to your Claude account.

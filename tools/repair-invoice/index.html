@@ -2,20 +2,22 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Repair invoice maker</title>
 <meta name="claude:search" content="An invoice and receipt generator for a phone, computer and game console repair shop. Fill in the customer, the device, the issue and the repair line items, and a printable invoice or paid receipt updates live beside the form, with tax, discounts, deposits and balance due. Saves your business details and a searchable history of invoices, and downloads each one as a PDF. Also known as a billing tool, receipt maker or repair ticket.">
+<link rel="stylesheet" href="fonts/fonts.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Libre+Caslon+Text:wght@400;700&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#0d1416);--ink:light-dark(#14161a,#e6ebeb);--mute:light-dark(#596068,#9aa7a9);--line:light-dark(#d8dcdf,#26343a);--field:light-dark(#fff,#111d21);--soft:light-dark(#f2f6f6,#122025);--teal:#0b5d63;--tl:light-dark(#0b5d63,#6cc0c5)}
+@supports not (color:light-dark(#fff,#000)){:root{--bg:#fff;--ink:#14161a;--mute:#596068;--line:#d8dcdf;--field:#fff;--soft:#f2f6f6;--tl:#0b5d63}}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
 h1,h2,.serif{font-family:"Libre Caslon Text",Georgia,serif;font-weight:400}
-header{background:var(--teal);color:#fff;padding:22px max(4vw,16px,env(safe-area-inset-left,0px)) 20px}
+header{background:var(--teal);color:#fff;padding:max(22px,calc(env(safe-area-inset-top,0px) + 12px)) max(4vw,16px,env(safe-area-inset-right,0px)) 20px max(4vw,16px,env(safe-area-inset-left,0px))}
 .hin{max-width:1320px;margin:0 auto;display:flex;flex-wrap:wrap;gap:14px 24px;align-items:flex-end;justify-content:space-between}
 header h1{font-size:clamp(32px,4.4vw,46px);line-height:1.05;margin:0}
 header p{margin:6px 0 0;color:#cfe6e7;font-size:15px}
@@ -108,7 +110,8 @@ aside{position:sticky;top:16px}
 .pfoot{margin-top:28px;padding-top:14px;border-top:1px solid #e3e6e8;font-size:12px;color:#596068;white-space:pre-line}
 .pthx{font:400 17px/1.3 "Libre Caslon Text",Georgia,serif;color:#14161a;margin-top:18px}
 /* history */
-.hist{border-top:2px solid var(--ink);max-width:1320px;margin:0 auto;padding:18px max(4vw,16px) 56px}
+.hist{border-top:2px solid var(--ink);max-width:1320px;margin:0 auto;padding:18px max(4vw,16px) max(56px,calc(env(safe-area-inset-bottom,0px) + 24px))}
+.backup{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:18px}
 .hist-h{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:flex-end;justify-content:space-between;margin-bottom:14px}
 .hist h2{font-size:30px;margin:0;line-height:1.1}
 .figs{display:flex;flex-wrap:wrap;gap:8px 32px}
@@ -255,6 +258,12 @@ table.list tr.cur td{background:var(--soft)}
   </div>
   <div class="f" style="margin-bottom:12px"><label for="q">Search by customer, number, device or phone</label><input id="q" type="search" autocomplete="off"></div>
   <div class="scroll" id="list"></div>
+  <div class="backup">
+    <button type="button" id="bBackup" class="sm">Back up everything</button>
+    <button type="button" id="bRestore" class="sm ghost">Restore from backup</button>
+    <input type="file" id="restoreFile" accept=".json,application/json" hidden>
+    <span class="note" id="backupNote">A backup file holds your business details and every saved invoice.</span>
+  </div>
 </div>
 
 <div class="toast" id="toast" role="status"></div>
@@ -275,6 +284,8 @@ const uid=()=>'i'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const lsGet=k=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):null}catch{return null}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}};
 const standalone=!window.claude;
+const cap=window.Capacitor,native=!!cap?.isNativePlatform?.();
+const FS=native?cap.registerPlugin('Filesystem'):null,SH=native?cap.registerPlugin('Share'):null;
 
 const DEF={name:'',addr:'',phone:'',email:'',web:'',tax:0,cur:'$',prefix:'INV-',days:14,logo:'',
 terms:'90-day warranty on parts and labor from the date of repair. Warranty does not cover new physical or liquid damage, or devices opened by others. Devices not picked up within 30 days of notice may be recycled.',
@@ -326,7 +337,7 @@ const statusOf=(v,t=totals(v))=>t.total>0&&t.bal<=0?'Paid':t.paid>0?'Partly paid
 let toastT;
 function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(toastT);toastT=setTimeout(()=>t.style.display='none',3200)}
 function setStatus(){
-  const where=store.mode==='cloud'?'Saved to your Claude account':store.mode==='local'?'Saved in this browser only':store.mode==='none'?'Saving is unavailable here':'Connecting to your saved invoices…';
+  const where=store.mode==='cloud'?'Saved to your Claude account':store.mode==='local'?(native?'Saved on this phone':'Saved in this browser only'):store.mode==='none'?'Saving is unavailable here':'Connecting to your saved invoices…';
   $('status').textContent=where+(store.mode==='pending'?'':dirty?' · unsaved changes':inv.id?' · all changes saved':'');
 }
 function nextNum(){
@@ -470,10 +481,20 @@ function asText(){
   if(P.thanks)L.push(P.thanks);
   return L.join('\n').replace(/^\n+/,'');
 }
-const loadScript=src=>new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=rej;document.head.appendChild(s)});
+const loadScript=src=>new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>{s.remove();rej(new Error('load '+src))};document.head.appendChild(s)});
+const b64=blob=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]);r.onerror=rej;r.readAsDataURL(blob)});
+const cancelled=e=>e?.code==='declined'||/cancel/i.test(e?.message||'');
+// Hands a file to the viewer: the share sheet in the Android app, a download elsewhere.
+async function deliver(blob,name,title){
+  if(native){const{uri}=await FS.writeFile({path:name,data:await b64(blob),directory:'CACHE'});await SH.share({title,dialogTitle:title,files:[uri]});return 'shared'}
+  if(standalone){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);return 'saved'}
+  const dl=downloads||await window.claude.use('downloads');
+  if(!dl)throw{code:'unavailable'};
+  await dl.save({filename:name,data:blob});return 'saved';
+}
 async function pdfBlob(){
-  if(!window.html2canvas)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
-  if(!window.jspdf)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+  if(!window.html2canvas)await loadScript('vendor/html2canvas.min.js').catch(()=>loadScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js'));
+  if(!window.jspdf)await loadScript('vendor/jspdf.umd.min.js').catch(()=>loadScript('https://cdn.jsdelivr.net/npm/jspdf@4.2.1/dist/jspdf.umd.min.js'));
   const box=document.createElement('div');box.style.cssText='position:fixed;left:-10000px;top:0;width:816px';
   const c=$('paper').cloneNode(true);c.removeAttribute('id');c.classList.add('pdf');box.appendChild(c);document.body.appendChild(box);
   try{
@@ -489,15 +510,10 @@ async function pdfBlob(){
 async function downloadPdf(){
   const b=$('bPdf'),lbl=b.textContent;b.disabled=true;b.textContent='Making PDF…';
   const name=((inv.type==='receipt'?'Receipt ':'Invoice ')+inv.num+(inv.cust.name?' '+inv.cust.name:'')).replace(/[\\/:*?"<>|]+/g,'').trim()+'.pdf';
-  try{
-    const blob=await pdfBlob();
-    if(standalone){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
-    else{
-      const dl=downloads||await window.claude.use('downloads');
-      if(!dl){toast('Downloads are not available in this view.');return}
-      await dl.save({filename:name,data:blob});toast('PDF saved');
-    }
-  }catch(e){if(e?.code==='declined')toast('Download cancelled');else toast('Could not make the PDF. Try again.')}
+  let blob;
+  try{blob=await pdfBlob()}catch(e){toast('Could not make the PDF. Check your internet connection and try again.');b.disabled=false;b.textContent=lbl;return}
+  try{const r=await deliver(blob,name,'Send '+(inv.type==='receipt'?'receipt':'invoice'));if(r==='saved')toast('PDF saved')}
+  catch(e){if(cancelled(e))toast(native?'Not shared':'Download cancelled');else if(e?.code==='unavailable')toast('Downloads are not available in this view.');else toast('Could not save the PDF. Try again.')}
   finally{b.disabled=false;b.textContent=lbl}
 }
 
@@ -524,7 +540,7 @@ $('bSave').addEventListener('click',save);
 $('bNew').addEventListener('click',startNew);
 $('bPdf').addEventListener('click',downloadPdf);
 $('bPrint').addEventListener('click',()=>{try{window.print()}catch{}});
-$('bCopy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(asText());toast('Copied. Paste it into a text or email.')}catch{toast('Copy was blocked by the browser.')}});
+$('bCopy').addEventListener('click',async()=>{if(native){try{await SH.share({text:asText(),dialogTitle:'Send as text'})}catch(e){if(!cancelled(e))toast('Could not open sharing.')}return}try{await navigator.clipboard.writeText(asText());toast('Copied. Paste it into a text or email.')}catch{toast('Copy was blocked by the browser.')}});
 $('q').addEventListener('input',drawList);
 $('list').addEventListener('click',async e=>{
   const b=e.target.closest('button');if(!b)return;
@@ -550,6 +566,33 @@ $('p_logo').addEventListener('change',e=>{
   img.onerror=()=>toast('That file is not an image this browser can read.');img.src=url;e.target.value='';
 });
 $('bLogoX').addEventListener('click',()=>{P.logo='';logoUI();render();toast('Logo removed. Press Save business details to keep it.')});
+$('bBackup').addEventListener('click',async()=>{
+  const data=JSON.stringify({app:'repair-invoices',version:1,saved:new Date().toISOString(),profile:P,invoices:list},null,1);
+  try{const r=await deliver(new Blob([data],{type:'application/json'}),'repair-invoices-backup-'+today()+'.json','Save backup');if(r==='saved')toast('Backup saved: '+list.length+' invoices')}
+  catch(e){toast(cancelled(e)?'Backup cancelled':'Could not make the backup.')}
+});
+$('bRestore').addEventListener('click',()=>{
+  if(store.mode==='pending'||store.mode==='none'){toast(store.mode==='none'?'Saving is unavailable here.':'Still connecting, try again in a moment.');return}
+  $('restoreFile').click();
+});
+$('restoreFile').addEventListener('change',async e=>{
+  const f=e.target.files?.[0];e.target.value='';if(!f)return;
+  let d;try{d=JSON.parse(await f.text())}catch{toast('That file is not a backup from this app.');return}
+  if(d?.app!=='repair-invoices'||!Array.isArray(d.invoices)){toast('That file is not a backup from this app.');return}
+  let added=0,updated=0;
+  try{
+    for(const v of d.invoices){
+      if(!v||typeof v!=='object'||!v.id||!Array.isArray(v.items))continue;
+      const cur=list.find(x=>x.id===v.id);
+      if(cur&&(cur.updated||'')>=(v.updated||''))continue;
+      await store.save(v);
+      if(cur){list[list.indexOf(cur)]=v;updated++}else{list.push(v);added++}
+    }
+    if(d.profile&&typeof d.profile==='object'&&!profileSaved){P={...DEF,...d.profile};await store.setProfile(P);profileSaved=true;$('hint').hidden=true;fillProfile();drawChips()}
+  }catch{toast('Restore stopped partway. Try again.')}
+  drawList();render();
+  toast(`Restored: ${added} new, ${updated} updated`);
+});
 addEventListener('claude:export',e=>e.detail.setRows('#list',list.map(v=>{const t=totals(v);return{Number:v.num,Type:v.type,Date:v.date,Customer:v.cust?.name||'',Phone:v.cust?.phone||'',Device:[v.dev?.type,v.dev?.model].filter(Boolean).join(' '),Total:t.total.toFixed(2),Paid:t.paid.toFixed(2),Balance:t.bal.toFixed(2),Status:statusOf(v,t)}})));
 
 /* ---------- start ---------- */
@@ -563,13 +606,14 @@ async function boot(){
   if(sample&&list.length){load(newInv(),false)}
   if(inv.id){const s=list.find(v=>v.id===inv.id);if(s)savedJSON=JSON.stringify(s);dirty=JSON.stringify(inv)!==savedJSON}
   render();drawList();
-  if(!standalone){try{downloads=await window.claude.use('downloads')}catch{}if(!downloads)$('bPdf').hidden=true}
+  if(!standalone){try{downloads=await window.claude.use('downloads')}catch{}if(!downloads){$('bPdf').hidden=true;$('bBackup').hidden=true}}
 }
 function start(d){
   const dr=d?.inv?d:lsGet('rf.draft');
   if(dr?.inv){inv=dr.inv;dirty=!!dr.dirty;sample=!!dr.sample}else{inv=JSON.parse(JSON.stringify(SAMPLE));sample=true}
   if(d?.pf){P={...P,...d.pf}}
-  if(standalone)$('bPrint').hidden=false;
+  if(standalone&&!native)$('bPrint').hidden=false;
+  if(native){$('bPdf').textContent='Share PDF';$('bCopy').textContent='Send as text';$('backupNote').textContent='Your invoices live on this phone. Back up now and then, and keep the file in Google Drive or email it to yourself, so you don\'t lose them if the phone is lost or the app is removed.'}
   fillProfile();drawChips();fill();drawList();
   window.claude?.hot?.snapshot?.(()=>({inv,dirty,sample,pf:readProfile()}));
   boot();

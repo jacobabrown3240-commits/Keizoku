@@ -1,0 +1,67 @@
+# Builds the Repair Invoices Android app and attaches the APK to the
+# "repair-invoices-latest" release, so it can be downloaded straight to a phone.
+name: Repair Invoices Android app
+
+on:
+  push:
+    paths:
+      - 'tools/repair-invoice/**'
+      - '.github/workflows/repair-invoices-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: repair-invoices-apk
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: tools/repair-invoice
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tools/repair-invoice/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install
+        run: npm ci
+
+      - name: Copy the page into the Android project
+        run: npm run android:sync
+
+      - name: Build the APK
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+          cp app/build/outputs/apk/release/app-release.apk ../RepairInvoices.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RepairInvoices-apk
+          path: tools/repair-invoice/RepairInvoices.apk
+
+      - name: Attach the APK to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete repair-invoices-latest --yes --cleanup-tag || true
+          gh release create repair-invoices-latest RepairInvoices.apk \
+            --target "$GITHUB_SHA" \
+            --title "Repair Invoices for Android (build ${{ github.run_number }})" \
+            --notes "Open this page on your Android phone, tap RepairInvoices.apk to download it, then open the file to install. Built from ${GITHUB_SHA::7} on ${GITHUB_REF_NAME}."
