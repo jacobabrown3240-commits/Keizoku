@@ -9,6 +9,7 @@ It's a Progressive Web App (PWA): plain HTML/CSS/JS with no build step, it works
 | --- | --- |
 | **Today** | Check off habits with big tap buttons. Each habit shows its 🔥 streak and the last 7 days. You earn +10 XP per check-in, get confetti on a perfect day, and see milestone screens at 3/7/14/30/… day streaks. |
 | **Journal** | A wall of colorful sticky notes, with a daily writing prompt. Tap a note to edit it, recolor it, or delete it. |
+| **Debt** | Track paying off a credit card. See what's left, 100 squares that fill in as you pay (one per 1%), a balance chart, a debt-free estimate, and celebrations at 5/10/25/50/75/90/100%. |
 | **History** | A month calendar and stats for each habit, or for all habits together. Tap a past day to fix a missed check-in. |
 | **Me** | Your level and XP bar, achievements, backup export/import, and an install button. |
 
@@ -33,9 +34,10 @@ Long-press the app icon for the **Today** and **New note** shortcuts.
 ```
 index.html            app shell + bottom tab bar
 css/styles.css        all styles (light + dark)
-js/app.js             hash router (#/today, #/journal, #/history, #/me)
+js/app.js             hash router (#/today, #/journal, #/debt, #/history, #/me)
 js/store.js           state, streak/XP logic, persistence
 js/dates.js           local-date helpers
+js/debt.js            debt math (amounts in cents)
 js/ui.js              sheets, toasts, confetti, haptics
 js/native.js          bridge to the Android widget (no-op in browsers)
 js/pages/*.js         one module per page
@@ -49,6 +51,14 @@ android/              Capacitor Android app + home-screen widget
 A streak counts the days you checked a habit in a row. Missing **one** day is a 🧊 grace day: the streak survives, but that day doesn't add to the count. Missing two days in a row ends the streak. Today never counts as missed until it's over.
 
 Example: done Mon, Tue, (missed Wed), Thu, Fri → a 4-day streak.
+
+## Debt tracking
+
+Enter the balance you're starting from, then log each payment. Use **Balance went up** for interest, fees or purchases so the app keeps matching your statement. "Paid off" is how far the balance has dropped from where it started, so those charges count against it.
+
+The monthly goal and intro-rate end date are optional. With them, the app estimates when you'll be debt-free and what to pay each month to finish before the rate ends. The estimates don't include interest.
+
+Run the math tests with `npm test`.
 
 ## Android app + home-screen widget
 

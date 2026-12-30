@@ -12,6 +12,7 @@ const DEFAULT = () => ({
   ],
   done: {},   // { [habitId]: { [dateKey]: true } }
   notes: [],  // [{ id, text, color, tilt, createdAt, updatedAt }]
+  debt: null, // { name, start, startDate, monthly, promoEnd, entries: [{ id, type, amount, date, note }] }, amounts in cents
 });
 
 let state = load();
@@ -166,6 +167,31 @@ export function updateNote(id, patch) {
 
 export function deleteNote(id) {
   state.notes = state.notes.filter((n) => n.id !== id);
+  save();
+}
+
+// ---- debt ----
+
+export function saveDebt(patch) {
+  state.debt = { entries: [], ...state.debt, ...patch };
+  save();
+}
+
+export function deleteDebt() {
+  state.debt = null;
+  save();
+}
+
+// Adds the entry, or updates it when `id` matches an existing one.
+export function saveEntry({ id, ...entry }) {
+  const old = id && state.debt.entries.find((e) => e.id === id);
+  if (old) Object.assign(old, entry);
+  else state.debt.entries.push({ id: uid(), ...entry });
+  save();
+}
+
+export function deleteEntry(id) {
+  state.debt.entries = state.debt.entries.filter((e) => e.id !== id);
   save();
 }
 

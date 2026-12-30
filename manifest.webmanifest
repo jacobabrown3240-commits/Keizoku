@@ -15,6 +15,7 @@
   ],
   "shortcuts": [
     { "name": "Today's habits", "short_name": "Today", "url": "./#/today", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
-    { "name": "New sticky note", "short_name": "New note", "url": "./#/journal?new=1", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
+    { "name": "New sticky note", "short_name": "New note", "url": "./#/journal?new=1", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Log a debt payment", "short_name": "Log payment", "url": "./#/debt?pay=1", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
   ]
 }

@@ -1,5 +1,5 @@
 // Offline-first service worker: precache the app shell, then serve from cache.
-const CACHE = 'keizoku-v2';
+const CACHE = 'keizoku-v3';
 const SHELL = [
   './',
   './index.html',
@@ -8,10 +8,12 @@ const SHELL = [
   './js/app.js',
   './js/store.js',
   './js/dates.js',
+  './js/debt.js',
   './js/ui.js',
   './js/native.js',
   './js/pages/today.js',
   './js/pages/journal.js',
+  './js/pages/debt.js',
   './js/pages/history.js',
   './js/pages/me.js',
   './icons/icon.svg',

@@ -1,12 +1,13 @@
-// Tiny hash router: #/today, #/journal, #/history, #/me (with optional ?query).
+// Tiny hash router: #/today, #/journal, #/debt, #/history, #/me (with optional ?query).
 import { subscribe } from './store.js';
 import { isNative, pushToWidget, pullFromWidget } from './native.js';
 import * as today from './pages/today.js';
 import * as journal from './pages/journal.js';
+import * as debt from './pages/debt.js';
 import * as history from './pages/history.js';
 import * as me from './pages/me.js';
 
-const routes = { today, journal, history, me };
+const routes = { today, journal, debt, history, me };
 const view = document.getElementById('view');
 
 function parse() {

@@ -73,7 +73,7 @@ export function render(view) {
     catch (err) { toast(`Import failed: ${err.message}`); }
   });
   view.querySelector('[data-act="reset"]').addEventListener('click', () => {
-    if (confirm('Erase all habits, history and notes? This cannot be undone.')) { S.resetAll(); toast('All data erased'); }
+    if (confirm('Erase all habits, history, notes and debt payments? This cannot be undone.')) { S.resetAll(); toast('All data erased'); }
   });
 }
 
