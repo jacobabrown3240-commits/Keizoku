@@ -58,6 +58,10 @@ Enter the balance you're starting from, then log each payment. Use **Balance wen
 
 The monthly goal and intro-rate end date are optional. With them, the app estimates when you'll be debt-free and what to pay each month to finish before the rate ends. The estimates don't include interest.
 
+### Loading a plan file
+
+**Load a plan file** (on the empty Debt page, or under ⚙️) reads a JSON payoff plan with several balances, a payment schedule and expected interest. The page then shows your next payment, whether you're ahead or behind, and the plan next to your real balance. See `tests/debt.test.js` for a small example of the format. The file is read on your device and isn't uploaded. Don't commit your own plan: `.gitignore` skips `*debt-data*.json`.
+
 Run the math tests with `npm test`.
 
 ## Android app + home-screen widget

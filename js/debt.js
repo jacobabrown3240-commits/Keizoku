@@ -87,3 +87,84 @@ export function forecast(debt, left, now = today()) {
   }
   return out;
 }
+
+// ---- payoff plan loaded from a file ----
+
+const isDate = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s) && keyOf(fromKey(s)) === s;
+
+// Turns a plan file (amounts in dollars) into a debt for the store (amounts in cents).
+export function parsePlan(text, now = today()) {
+  const data = JSON.parse(text);
+  const fail = (what) => { throw new Error(what); };
+  const cents = (v, what) => (typeof v === 'number' && v >= 0 && Number.isFinite(v) ? Math.round(v * 100) : fail(`bad amount for ${what}`));
+  const date = (v, what) => (typeof v === 'string' && isDate(v) ? v : fail(`bad date for ${what}`));
+
+  if (!Array.isArray(data.debts) || !data.debts.length || !Array.isArray(data.schedule) || !data.schedule.length) fail('this isn’t a debt plan file');
+  const parts = data.debts.map((d) => ({
+    name: String(d.name),
+    start: cents(d.startingBalance, 'a starting balance'),
+    apr: Number(d.apr) || 0,
+    promoEnd: d.promoEndDate ? date(d.promoEndDate, 'the promo end') : null,
+    promoEstimate: !!d.promoEndDateIsEstimate,
+    aprAfter: Number(d.aprAfterPromo) || 0,
+  }));
+  const start = parts.reduce((s, p) => s + p.start, 0) || fail('the starting balance is zero');
+  const startDate = date(data.asOf, 'asOf');
+  if (startDate > now) fail('the plan starts in the future');
+
+  const schedule = data.schedule.map((s, i) => ({
+    n: i + 1,
+    date: date(s.date, `payment ${i + 1}`),
+    payment: cents(s.plannedPayment, `payment ${i + 1}`),
+    interest: cents(s.interestAdded ?? 0, `interest ${i + 1}`),
+    balance: cents(s.totalBalance, `balance ${i + 1}`),
+  }));
+  if (schedule.some((s, i) => s.date < (schedule[i - 1]?.date ?? startDate))) fail('the payments are out of order');
+
+  const entries = [];
+  data.schedule.forEach((s, i) => {
+    if (!s.paid) return;
+    const amount = s.actualPayment == null ? schedule[i].payment : cents(s.actualPayment, `payment ${i + 1}`);
+    entries.push(...plannedEntries(schedule[i], { amount, interest: schedule[i].interest, date: schedule[i].date }));
+  });
+  const promo = parts.find((p) => p.promoEnd);
+  return {
+    name: 'My credit card', start, startDate, monthly: null, promoEnd: promo?.promoEnd ?? null, entries,
+    plan: {
+      parts, schedule,
+      estimate: data.status?.transferConfirmed === false,
+      fee: data.totals?.transferFee ? cents(data.totals.transferFee, 'the transfer fee') : 0,
+      whatIf: (data.whatIf || []).map((w) => ({
+        payment: cents(w.paymentPerPayday, 'what-if'), doneBy: date(w.payoffDate, 'what-if'), interest: cents(w.totalInterest, 'what-if'),
+      })),
+    },
+  };
+}
+
+// A scheduled payment is stored as the interest since last time plus the payment itself.
+export function plannedEntries(item, { amount, interest, date, note = '' }) {
+  const out = [];
+  if (interest) out.push({ type: 'charge', amount: interest, date, note: 'Interest', plan: item.n });
+  if (amount) out.push({ type: 'payment', amount, date, note, plan: item.n });
+  return out;
+}
+
+// Where things stand against the plan. `ahead` is in cents (negative = behind).
+export function planStatus(debt, left) {
+  const { schedule } = debt.plan;
+  const paid = new Set(debt.entries.filter((e) => e.type === 'payment' && e.plan).map((e) => e.plan));
+  const last = schedule.filter((s) => paid.has(s.n)).pop();
+  return {
+    done: paid.size,
+    next: left ? schedule.find((s) => !paid.has(s.n)) || null : null,
+    ahead: (last ? last.balance : debt.plan.parts.reduce((t, p) => t + p.start, 0)) - left,
+    interest: schedule.reduce((t, s) => t + s.interest, 0),
+    doneBy: schedule.at(-1).date,
+  };
+}
+
+// The planned balance on a given day.
+export function plannedBalance(debt, date) {
+  const s = debt.plan.schedule.filter((x) => x.date <= date).pop();
+  return s ? s.balance : debt.plan.parts.reduce((t, p) => t + p.start, 0);
+}

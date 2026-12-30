@@ -12,7 +12,7 @@ const DEFAULT = () => ({
   ],
   done: {},   // { [habitId]: { [dateKey]: true } }
   notes: [],  // [{ id, text, color, tilt, createdAt, updatedAt }]
-  debt: null, // { name, start, startDate, monthly, promoEnd, entries: [{ id, type, amount, date, note }] }, amounts in cents
+  debt: null, // { name, start, startDate, monthly, promoEnd, entries: [{ id, type, amount, date, note, plan }], plan }, amounts in cents
 });
 
 let state = load();
@@ -190,8 +190,22 @@ export function saveEntry({ id, ...entry }) {
   save();
 }
 
+export function addEntries(list) {
+  state.debt.entries.push(...list.map((e) => ({ id: uid(), ...e })));
+  save();
+}
+
+// Replaces the whole debt with one loaded from a plan file.
+export function loadDebt(debt) {
+  state.debt = { ...debt, entries: debt.entries.map((e) => ({ id: uid(), ...e })) };
+  save();
+}
+
+// Deleting a scheduled payment also removes the interest logged with it.
 export function deleteEntry(id) {
-  state.debt.entries = state.debt.entries.filter((e) => e.id !== id);
+  const gone = state.debt.entries.find((e) => e.id === id);
+  const both = gone?.type === 'payment' && gone.plan;
+  state.debt.entries = state.debt.entries.filter((e) => e.id !== id && !(both && e.plan === gone.plan));
   save();
 }
 

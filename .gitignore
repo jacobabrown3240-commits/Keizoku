@@ -1,2 +1,5 @@
 node_modules/
 www/
+
+# Personal debt plans: never commit these
+*debt-data*.json

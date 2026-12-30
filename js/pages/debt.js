@@ -1,7 +1,7 @@
 // Debt: how much of the credit card is paid off, and how much is left.
 import * as S from '../store.js';
 import { today, fromKey, prettyDate } from '../dates.js';
-import { parseMoney, money, summarize, crossedMilestone, timeline, forecast } from '../debt.js';
+import { parseMoney, money, summarize, crossedMilestone, timeline, forecast, parsePlan, planStatus, plannedEntries, plannedBalance } from '../debt.js';
 import { esc, openSheet, toast, confetti, celebrate, buzz } from '../ui.js';
 
 const SHORT = { month: 'short', day: 'numeric', year: 'numeric' };
@@ -24,7 +24,7 @@ export function render(view, params) {
 
   if (params?.get('pay')) {
     history.replaceState(null, '', '#/debt');
-    if (debt) editEntry(); else editDebt();
+    if (debt) logPayment(); else editDebt();
   }
 }
 
@@ -37,13 +37,37 @@ function renderEmpty(view) {
       <div class="empty-emoji">🏔️</div>
       <p>Add your card balance, then watch it shrink with every payment.</p>
       <button class="btn btn-primary btn-block" data-act="setup">Add my card</button>
+      ${importButton}
     </div>`;
   view.querySelector('[data-act="setup"]').addEventListener('click', editDebt);
+  wireImport(view);
+}
+
+const importButton = '<label class="btn btn-plain btn-block">Load a plan file<input type="file" accept="application/json,.json" hidden data-act="plan-file"></label>';
+
+function wireImport(root, done) {
+  root.querySelector('[data-act="plan-file"]').addEventListener('change', async (ev) => {
+    const input = ev.target;
+    const file = input.files[0];
+    if (!file) return;
+    try {
+      const debt = parsePlan(await file.text());
+      if (S.getState().debt && !confirm('Replace your current card and all its payments with this plan?')) return;
+      S.loadDebt(debt);
+      done?.();
+      toast('Plan loaded ✅');
+    } catch (err) {
+      toast(err instanceof SyntaxError ? 'That file isn’t valid JSON' : `Couldn’t load: ${err.message}`);
+    } finally {
+      input.value = '';
+    }
+  });
 }
 
 function renderDebt(view, debt) {
   const s = summarize(debt);
   const rows = timeline(debt);
+  const ps = debt.plan && planStatus(debt, s.left);
 
   view.innerHTML = `
     <header class="page-head">
@@ -56,6 +80,7 @@ function renderDebt(view, debt) {
       <p class="debt-left">${s.left ? money(s.left) : 'Debt-free 🎉'}</p>
       <p class="debt-paid"><b>${money(s.paid)}</b> paid off of ${money(debt.start)}</p>
     </section>
+    ${debt.plan?.estimate ? '<button class="debt-notice" data-act="confirm">⏳ <span>These are estimates until your transfer posts. <b>Tap when it does.</b></span></button>' : ''}
 
     <section class="card">
       ${squares(debt, s)}
@@ -66,14 +91,16 @@ function renderDebt(view, debt) {
     </section>
     ${s.next ? `<p class="debt-next">🎯 <b>${money(s.next.amount)}</b> more to reach <b>${s.next.percent}%</b></p>` : ''}
 
-    <button class="btn btn-primary btn-block debt-pay" data-act="pay">${s.left ? 'Log a payment' : 'Add an entry'}</button>
+    ${ps?.next ? nextCard(ps.next, s) : ''}
+    <button class="btn btn-primary btn-block debt-pay" data-act="pay">${s.left ? (ps?.next ? 'I made this payment' : 'Log a payment') : 'Add an entry'}</button>
+    ${ps?.next ? '<button class="btn btn-plain btn-block debt-other" data-act="other">Log something else</button>' : ''}
 
     <div class="stats debt-stats">
       <div class="stat"><span class="stat-ico">📆</span><b>${money(s.paidThisMonth)}</b><span>paid this month${debt.monthly ? ` (goal ${money(debt.monthly)})` : ''}</span></div>
-      <div class="stat"><span class="stat-ico">💪</span><b>${s.paymentCount}</b><span>payment${s.paymentCount === 1 ? '' : 's'} made</span></div>
+      <div class="stat"><span class="stat-ico">💪</span><b>${s.paymentCount}</b><span>payment${s.paymentCount === 1 ? '' : 's'} made${ps ? ` (plan: ${debt.plan.schedule.length})` : ''}</span></div>
     </div>
 
-    ${plan(debt, s)}
+    ${ps ? payoffPlan(debt, s, ps) : plan(debt, s)}
     ${chart(debt, rows)}
 
     <h2 class="section-title">Activity</h2>
@@ -88,7 +115,9 @@ function renderDebt(view, debt) {
 
   filledBefore = null;
   view.querySelector('[data-act="edit"]').addEventListener('click', editDebt);
-  view.querySelector('[data-act="pay"]').addEventListener('click', () => editEntry());
+  view.querySelector('[data-act="pay"]').addEventListener('click', logPayment);
+  view.querySelector('[data-act="other"]')?.addEventListener('click', () => editEntry());
+  view.querySelector('[data-act="confirm"]')?.addEventListener('click', confirmTransfer);
   view.querySelectorAll('[data-entry]').forEach((el) => el.addEventListener('click', () => editEntry(el.dataset.entry)));
   wireChart(view, debt, rows);
 }
@@ -127,6 +156,57 @@ function plan(debt, s) {
     </div>`;
 }
 
+// The next scheduled payment never asks for more than what's owed.
+const dueAmount = (item, left) => Math.min(item.payment, left + item.interest);
+
+function nextCard(item, s) {
+  const late = item.date < today();
+  return `
+    <section class="card debt-due">
+      <span><small class="muted">${late ? 'Was due' : 'Next payment'}</small><b>${prettyDate(item.date, { weekday: 'short', month: 'short', day: 'numeric' })}</b></span>
+      <b class="debt-due-num">${money(dueAmount(item, s.left))}</b>
+    </section>`;
+}
+
+const pct = (r) => `${+(r * 100).toFixed(2)}%`;
+
+function payoffPlan(debt, s, ps) {
+  const { parts, schedule, whatIf, fee } = debt.plan;
+  const off = Math.abs(ps.ahead) < 100 ? '' : ps.ahead > 0
+    ? `<p>🚀 You’re <b>${money(ps.ahead)} ahead</b> of the plan.</p>`
+    : `<p>🐢 You’re <b>${money(-ps.ahead)} behind</b> the plan. An extra payment catches you up.</p>`;
+  const paid = new Set(debt.entries.filter((e) => e.type === 'payment' && e.plan).map((e) => e.plan));
+  return `
+    <h2 class="section-title">The plan</h2>
+    <div class="card debt-plan">
+      ${s.left ? `<p>🗓️ Stick to it and you’re debt-free on <b>${prettyDate(ps.doneBy, { month: 'long', day: 'numeric', year: 'numeric' })}</b>.</p>${off}` : '<p>🏆 Done!</p>'}
+      <p class="muted small">Planned interest: ${money(ps.interest)}${fee ? `. Transfer fee: ${money(fee)}, already in your balance` : ''}.</p>
+      <details>
+        <summary>All ${schedule.length} payments</summary>
+        <table class="debt-table">
+          <thead><tr><th>Date</th><th>Pay</th><th>Left after</th></tr></thead>
+          <tbody>${schedule.map((p) => `<tr class="${paid.has(p.n) ? 'is-paid' : ''}"><td>${paid.has(p.n) ? '✅ ' : ''}${prettyDate(p.date, { month: 'short', day: 'numeric' })}</td><td>${money(p.payment)}</td><td>${money(p.balance)}</td></tr>`).join('')}</tbody>
+        </table>
+      </details>
+      ${whatIf.length ? `<details>
+        <summary>What if I paid more or less?</summary>
+        <table class="debt-table">
+          <thead><tr><th>Each payday</th><th>Debt-free</th><th>Interest</th></tr></thead>
+          <tbody>${whatIf.map((w) => `<tr><td>${money(w.payment)}</td><td>${prettyDate(w.doneBy, SHORT)}</td><td>${money(w.interest)}</td></tr>`).join('')}</tbody>
+        </table>
+      </details>` : ''}
+    </div>
+
+    <h2 class="section-title">What it’s made of</h2>
+    <div class="card list">
+      ${parts.map((p) => `
+        <div class="row debt-row debt-origin">
+          <span class="debt-row-main"><b>${esc(p.name)}</b><small class="muted">${pct(p.apr)} interest${p.promoEnd ? ` until ${p.promoEstimate ? 'about ' : ''}${prettyDate(p.promoEnd, SHORT)}, then ${pct(p.aprAfter)}` : ''}</small></span>
+          <span class="debt-row-num"><b>${money(p.start)}</b><small class="muted">at the start</small></span>
+        </div>`).join('')}
+    </div>`;
+}
+
 function entryRow(e) {
   const up = e.type === 'charge';
   return `
@@ -147,15 +227,19 @@ function chartPoints(debt, rows) {
   const byDay = new Map([[debt.startDate, debt.start]]);
   rows.forEach((r) => byDay.set(r.date, r.balance));
   if (!byDay.has(today())) byDay.set(today(), rows.at(-1)?.balance ?? debt.start);
-  const pts = [...byDay].map(([date, balance]) => ({ date, balance, t: fromKey(date).getTime() }));
-  const t0 = pts[0].t, span = pts.at(-1).t - t0;
-  const step = niceStep(Math.max(...pts.map((p) => p.balance)) / 3);
-  const max = Math.ceil(Math.max(...pts.map((p) => p.balance)) / step) * step;
-  for (const p of pts) {
+  const point = ([date, balance]) => ({ date, balance, t: fromKey(date).getTime() });
+  const pts = [...byDay].map(point);
+  const planned = debt.plan ? [[debt.startDate, plannedBalance(debt, '')], ...debt.plan.schedule.map((s) => [s.date, s.balance])].map(point) : [];
+  const all = [...pts, ...planned];
+  const t0 = pts[0].t, span = Math.max(...all.map((p) => p.t)) - t0;
+  const top = Math.max(...all.map((p) => p.balance));
+  const step = niceStep(top / 3);
+  const max = Math.ceil(top / step) * step;
+  for (const p of all) {
     p.x = PAD.l + (span ? (p.t - t0) / span : 0) * (W - PAD.l - PAD.r);
     p.y = PAD.t + (1 - p.balance / max) * (H - PAD.t - PAD.b);
   }
-  return { pts, max, step, span };
+  return { pts, planned, max, step, span };
 }
 
 function niceStep(raw) {
@@ -164,31 +248,35 @@ function niceStep(raw) {
 }
 
 function chart(debt, rows) {
-  if (!rows.length) return '';
-  const { pts, max, step, span } = chartPoints(debt, rows);
+  if (!rows.length && !debt.plan) return '';
+  const { pts, planned, max, step, span } = chartPoints(debt, rows);
   if (!span) return ''; // everything happened today: nothing to plot yet
   const base = H - PAD.b;
   // Stepped line: the balance holds until the day something changes it.
-  const line = pts.map((p, i) => (i ? `H${p.x.toFixed(1)}V${p.y.toFixed(1)}` : `M${p.x},${p.y}`)).join('');
+  const path = (ps) => ps.map((p, i) => (i ? `H${p.x.toFixed(1)}V${p.y.toFixed(1)}` : `M${p.x},${p.y}`)).join('');
+  const line = path(pts);
+  const end = planned.length ? prettyDate(planned.at(-1).date > today() ? planned.at(-1).date : today(), { month: 'short', day: 'numeric' }) : 'Today';
   const last = pts.at(-1);
   const ticks = [];
   for (let v = 0; v <= max + step / 2; v += step) ticks.push(v);
   return `
     <h2 class="section-title">Balance over time</h2>
     <div class="card debt-chart">
+      ${planned.length ? '<div class="debt-legend small muted"><span><i></i>You</span><span><i class="is-plan"></i>The plan</span></div>' : ''}
       <svg viewBox="0 0 ${W} ${H}" tabindex="0" role="img" aria-label="Balance went from ${money(debt.start)} on ${prettyDate(debt.startDate, SHORT)} to ${money(last.balance)} today. Every change is listed under Activity.">
         ${ticks.map((v) => {
           const y = PAD.t + (1 - v / max) * (base - PAD.t);
           return `<line class="grid" x1="${PAD.l}" x2="${W - PAD.r}" y1="${y}" y2="${y}"/><text x="${PAD.l - 6}" y="${y + 3.5}" text-anchor="end">${axisMoney(v, max)}</text>`;
         }).join('')}
         <path class="area" d="${line}V${base}H${PAD.l}Z"/>
+        ${planned.length ? `<path class="line plan" d="${path(planned)}"/>` : ''}
         <path class="line" d="${line}"/>
         <line class="cross" y1="${PAD.t}" y2="${base}" hidden/>
         <circle class="dot" cx="${last.x}" cy="${last.y}" r="4.5"/>
         <text x="${PAD.l}" y="${H - 6}">${prettyDate(debt.startDate, { month: 'short', day: 'numeric' })}</text>
-        <text x="${W - PAD.r}" y="${H - 6}" text-anchor="end">Today</text>
+        <text x="${W - PAD.r}" y="${H - 6}" text-anchor="end">${end}</text>
       </svg>
-      <div class="chart-tip" hidden><b></b><span></span></div>
+      <div class="chart-tip" hidden><b></b><span></span><span></span></div>
     </div>`;
 }
 
@@ -197,11 +285,14 @@ const axisMoney = (cents, max) => (max >= 1000000 && cents ? `$${+(cents / 10000
 function wireChart(view, debt, rows) {
   const svg = view.querySelector('.debt-chart svg');
   if (!svg) return;
-  const { pts } = chartPoints(debt, rows);
+  // Stops for the crosshair: every day you have a balance for, then the planned days ahead.
+  const { pts: mine, planned } = chartPoints(debt, rows);
+  const nowAt = mine.length - 1;
+  const pts = [...mine, ...planned.filter((p) => p.date > mine[nowAt].date).map((p) => ({ ...p, future: true }))];
   const tip = view.querySelector('.chart-tip');
   const cross = svg.querySelector('.cross');
   const dot = svg.querySelector('.dot');
-  let at = pts.length - 1;
+  let at = nowAt;
 
   const move = (p) => {
     dot.setAttribute('cx', p.x);
@@ -216,13 +307,15 @@ function wireChart(view, debt, rows) {
     cross.removeAttribute('hidden');
     tip.hidden = false;
     tip.children[0].textContent = money(p.balance);
-    tip.children[1].textContent = prettyDate(p.date, SHORT);
+    tip.children[1].textContent = `${p.future ? 'Planned, ' : ''}${prettyDate(p.date, SHORT)}`;
+    tip.children[2].textContent = debt.plan && !p.future ? `Plan: ${money(plannedBalance(debt, p.date))}` : '';
+    tip.classList.toggle('low', p.y < 60 && !!debt.plan);
     const k = svg.clientWidth / W;
     const half = tip.offsetWidth / 2;
     tip.style.left = `${CARD_PAD + Math.min(svg.clientWidth - half, Math.max(half, p.x * k))}px`;
   };
   const hide = () => {
-    at = pts.length - 1;
+    at = nowAt;
     move(pts[at]);
     cross.setAttribute('hidden', '');
     tip.hidden = true;
@@ -263,13 +356,15 @@ function editDebt() {
       <label class="field"><span>Balance you’re starting from</span><input id="dstart" inputmode="decimal" autocomplete="off" placeholder="$8,400" value="${moneyValue(debt?.start)}"></label>
       <p class="muted small field-hint">Include the transfer fee if your card added one.</p>
       <label class="field"><span>Starting date</span><input id="ddate" type="date" max="${today()}" value="${esc(debt?.startDate || today())}"></label>
-      <label class="field"><span>Monthly payment goal (optional)</span><input id="dmonthly" inputmode="decimal" autocomplete="off" placeholder="$350" value="${moneyValue(debt?.monthly)}"></label>
+      <label class="field" ${debt?.plan ? 'hidden' : ''}><span>Monthly payment goal (optional)</span><input id="dmonthly" inputmode="decimal" autocomplete="off" placeholder="$350" value="${moneyValue(debt?.monthly)}"></label>
       <label class="field"><span>Low intro rate ends (optional)</span><input id="dpromo" type="date" value="${esc(debt?.promoEnd || '')}"></label>
       <div class="sheet-actions">
         ${debt ? '<button class="btn btn-danger" data-act="del">Delete</button>' : ''}
         <button class="btn btn-primary" data-act="save">${debt ? 'Save' : 'Start tracking'}</button>
-      </div>`;
+      </div>
+      ${debt ? importButton : ''}`;
     const $ = (id) => body.querySelector(id);
+    if (debt) wireImport(body, close);
 
     $('[data-act="save"]').addEventListener('click', (ev) => {
       const start = parseMoney($('#dstart').value);
@@ -288,6 +383,57 @@ function editDebt() {
       if (!confirm('Delete this card and all its payments? This cannot be undone.')) return;
       S.deleteDebt();
       close();
+    });
+  });
+}
+
+function confirmTransfer() {
+  const { debt } = S.getState();
+  openSheet('Transfer posted?', (body, close) => {
+    body.innerHTML = `
+      <p class="muted">Enter the total you owed on ${prettyDate(debt.startDate, SHORT)}, now that the real numbers are in. Leave it as is if it’s right.</p>
+      <label class="field"><span>Total starting balance</span><input id="tstart" class="amount-input" inputmode="decimal" autocomplete="off" value="${moneyValue(debt.start)}"></label>
+      <div class="sheet-actions"><button class="btn btn-primary" data-act="save">It posted</button></div>`;
+    body.querySelector('[data-act="save"]').addEventListener('click', () => {
+      const input = body.querySelector('#tstart');
+      const start = parseMoney(input.value);
+      if (!start) return reject(input, 'Enter your balance, like 8400');
+      S.saveDebt({ start, plan: { ...debt.plan, estimate: false } });
+      close();
+    });
+  });
+}
+
+// Logs the next scheduled payment, with its interest. Falls back to the plain form.
+function logPayment() {
+  const { debt } = S.getState();
+  const { left } = summarize(debt);
+  const item = debt.plan && planStatus(debt, left).next;
+  if (!item) return editEntry();
+
+  openSheet(`Payment ${item.n} of ${debt.plan.schedule.length}`, (body, close) => {
+    body.innerHTML = `
+      <label class="field"><span>Amount you paid</span><input id="pamount" class="amount-input" inputmode="decimal" autocomplete="off" value="${moneyValue(dueAmount(item, left))}"></label>
+      <label class="field"><span>Interest since last time</span><input id="pinterest" inputmode="decimal" autocomplete="off" placeholder="$0" value="${moneyValue(item.interest)}"></label>
+      <p class="muted small field-hint">This is the plan’s estimate. Change it if your card shows a different amount.</p>
+      <label class="field"><span>Date</span><input id="pdate" type="date" min="${esc(debt.startDate)}" max="${today()}" value="${today()}"></label>
+      <div class="sheet-actions"><button class="btn btn-primary" data-act="save">Save</button></div>`;
+    const $ = (sel) => body.querySelector(sel);
+    $('[data-act="save"]').addEventListener('click', (ev) => {
+      const amount = parseMoney($('#pamount').value);
+      if (!amount) return reject($('#pamount'), 'Enter an amount, like 200');
+      const text = $('#pinterest').value.trim();
+      const interest = text ? parseMoney(text) : 0;
+      if (interest === null) return reject($('#pinterest'), 'Enter an amount, like 22.86');
+      if (amount > left + interest) return reject($('#pamount'), `You only have ${money(left + interest)} left`);
+      const date = $('#pdate').value;
+      if (!date || date < debt.startDate || date > today()) return reject($('#pdate'), `Pick a date from ${prettyDate(debt.startDate, SHORT)} to today`);
+      ev.currentTarget.disabled = true; // a double tap must not log it twice
+      const before = summarize(debt).paid;
+      filledBefore = (before * 100) / debt.start;
+      S.addEntries(plannedEntries(item, { amount, interest, date }));
+      close();
+      cheer(debt, before, amount, true);
     });
   });
 }

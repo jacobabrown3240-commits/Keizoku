@@ -289,6 +289,32 @@ h1, h2, h3 { margin: 0; font-weight: 900; }
 .pills + .field-hint { margin-top: 0; }
 .field .amount-input { font-size: 1.8rem; font-weight: 900; min-height: 64px; }
 
+.btn-plain { border: 2px solid var(--border); border-bottom-width: 4px; cursor: pointer; }
+.btn-plain.btn-block { margin-top: 12px; }
+.field[hidden] { display: none; }
+.debt-notice {
+  display: flex; gap: 10px; width: 100%; text-align: left; margin-bottom: 16px; padding: 12px 14px;
+  border-radius: 14px; background: color-mix(in srgb, var(--gold) 20%, var(--bg));
+}
+.debt-due { display: flex; align-items: center; justify-content: space-between; margin-top: 16px; }
+.debt-due small { display: block; }
+.debt-due-num { font-size: 1.6rem; font-weight: 900; }
+.debt-plan details { border-top: 2px solid var(--border); padding-top: 12px; margin-top: 12px; }
+.debt-plan summary { cursor: pointer; }
+.debt-table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 0.92rem; font-variant-numeric: tabular-nums; }
+.debt-table th { color: var(--muted); font-size: 0.8rem; }
+.debt-table th, .debt-table td { padding: 7px 0; text-align: right; }
+.debt-table :is(th, td):first-child { text-align: left; }
+.debt-table tbody tr { border-top: 1px solid var(--border); }
+.debt-table .is-paid { color: var(--muted); }
+.debt-legend { display: flex; gap: 16px; margin-bottom: 8px; }
+.debt-legend span { display: flex; align-items: center; gap: 6px; }
+.debt-legend i { width: 16px; height: 3px; border-radius: 2px; background: var(--line); }
+.debt-legend i.is-plan { background: var(--muted); }
+.debt-chart .line.plan { stroke: var(--muted); stroke-width: 1.5; }
+.chart-tip.low { top: auto; bottom: 48px; }
+.chart-tip span:empty { display: none; }
+
 /* ---------- history ---------- */
 
 .pills { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 12px; margin: 0 -16px; padding-inline: 16px; scrollbar-width: none; }
