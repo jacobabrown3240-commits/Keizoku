@@ -3,6 +3,14 @@
 An invoice and receipt maker for phone, computer and game console repairs.
 `index.html` is the whole app: open it in a browser, or install the Android app built from it.
 
+## Drop-off receipts
+
+Pick **Drop-off** at the top when a customer leaves a device. It records the drop-off time, the device's
+serial or IMEI, accessories left, its condition, the problem, an estimate, any deposit and an estimated
+ready date. It prints your drop-off terms (Business details) above a signature line. Tickets have their own
+numbers (`T-1001`…). When the repair is done, **Make invoice** copies the ticket into a new invoice
+that shows the ticket number and counts the deposit, and marks the ticket *Invoiced*.
+
 ## Price list
 
 **Price list** (below Business details) holds one labor price for each repair and a part price for each

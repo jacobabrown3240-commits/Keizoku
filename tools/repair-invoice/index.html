@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Repair invoice maker</title>
-<meta name="claude:search" content="An invoice and receipt generator for a phone, computer and game console repair shop. Fill in the customer, the device, the issue and the repair line items, and a printable invoice or paid receipt updates live beside the form, with tax, discounts, deposits and balance due. A price list holds one labor price per repair and a part price per device model, so tapping a repair fills in both. Saves your business details and a searchable history of invoices, and downloads each one as a PDF. Also known as a billing tool, receipt maker or repair ticket.">
+<meta name="claude:search" content="An invoice, receipt and drop-off ticket generator for a phone, computer and game console repair shop. Fill in the customer, the device, the issue and the repair line items, and a printable invoice or paid receipt updates live beside the form, with tax, discounts, deposits and balance due. A price list holds one labor price per repair and a part price per device model, so tapping a repair fills in both. Saves your business details and a searchable history of invoices, and downloads each one as a PDF. Also known as a billing tool, receipt maker or repair ticket.">
 <link rel="stylesheet" href="fonts/fonts.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -179,15 +179,20 @@ table.list tr.cur td{background:var(--soft)}
     <div class="seg" role="radiogroup" aria-label="Document type">
       <input type="radio" name="dtype" id="t_inv" value="invoice" checked><label for="t_inv">Invoice</label>
       <input type="radio" name="dtype" id="t_rec" value="receipt"><label for="t_rec">Receipt</label>
+      <input type="radio" name="dtype" id="t_drop" value="dropoff"><label for="t_drop">Drop-off</label>
     </div>
+
+    <p class="hint" id="dropHint" hidden>When the repair is done, tap <b>Make invoice</b>. It copies this ticket's customer, device and prices into a new invoice, with the deposit already counted. <button type="button" id="bToInv" class="sm pri" style="margin-left:6px">Make invoice</button></p>
 
     <section>
       <h2>Details</h2>
       <div class="g">
         <div class="f"><label for="d_num">Number</label><input id="d_num" autocomplete="off"></div>
-        <div class="f"><label for="d_date">Date</label><input id="d_date" type="date"></div>
+        <div class="f"><label for="d_date" id="dateLab">Date</label><input id="d_date" type="date"></div>
+        <div class="f" id="timeBox" hidden><label for="d_time">Time</label><input id="d_time" type="time"></div>
+        <div class="f" id="readyBox" hidden><label for="d_ready">Estimated ready</label><input id="d_ready" type="date"></div>
         <div class="f" id="dueBox"><label for="d_due">Due date</label><input id="d_due" type="date"></div>
-        <div class="f"><label for="d_method">Payment method</label>
+        <div class="f"><label for="d_method" id="methodLab">Payment method</label>
           <select id="d_method"><option value="">Not paid yet</option><option>Cash</option><option>Card</option><option>Cash App</option><option>Zelle</option><option>Venmo</option><option>PayPal</option><option>Apple Pay</option><option>Check</option><option>Other</option></select></div>
       </div>
     </section>
@@ -210,13 +215,14 @@ table.list tr.cur td{background:var(--soft)}
         <div class="f"><label for="v_model">Make and model</label><input id="v_model" autocomplete="off" list="modelList"><datalist id="modelList"></datalist></div>
         <div class="f"><label for="v_serial">Serial / IMEI</label><input id="v_serial" autocomplete="off"></div>
         <div class="f"><label for="v_acc">Accessories received</label><input id="v_acc" autocomplete="off"></div>
+        <div class="f wide"><label for="v_cond">Condition when received (cracks, scratches, dents, missing parts)</label><textarea id="v_cond" rows="2"></textarea></div>
         <div class="f wide"><label for="v_issue">Problem reported</label><textarea id="v_issue" rows="2"></textarea></div>
         <div class="f wide"><label for="v_work">Work performed</label><textarea id="v_work" rows="2"></textarea></div>
       </div>
     </section>
 
     <section>
-      <h2>Parts and labor</h2>
+      <h2 id="itemsH">Parts and labor</h2>
       <div id="quick"></div>
       <div class="items">
         <div class="it ih"><span>Description</span><span>Qty</span><span>Price</span><span>Tax</span><span></span></div>
@@ -250,10 +256,12 @@ table.list tr.cur td{background:var(--soft)}
         <div class="f"><label for="p_tax">Default tax rate (%)</label><input id="p_tax" type="number" min="0" step="0.001" inputmode="decimal"></div>
         <div class="f"><label for="p_cur">Currency symbol</label><input id="p_cur" maxlength="4"></div>
         <div class="f"><label for="p_prefix">Invoice number prefix</label><input id="p_prefix" maxlength="12"></div>
+        <div class="f"><label for="p_dropPrefix">Drop-off ticket prefix</label><input id="p_dropPrefix" maxlength="12"></div>
         <div class="f"><label for="p_days">Days until due</label><input id="p_days" type="number" min="0" step="1"></div>
         <div class="f wide"><span class="lab">Logo</span>
           <div class="logo-row"><img id="logoPrev" alt="Logo preview" hidden><label class="chk" style="color:var(--tl);font-weight:600;cursor:pointer"><input type="file" id="p_logo" accept="image/*" style="width:auto;min-height:0;border:0;padding:0;font-size:14px"></label><button type="button" id="bLogoX" class="sm ghost" hidden>Remove logo</button></div></div>
         <div class="f wide"><label for="p_terms">Default notes and warranty</label><textarea id="p_terms" rows="4"></textarea></div>
+        <div class="f wide"><label for="p_dropTerms">Drop-off terms, printed on drop-off receipts</label><textarea id="p_dropTerms" rows="4"></textarea></div>
         <div class="f wide"><label for="p_thanks">Closing line</label><input id="p_thanks"></div>
         <div class="f wide"><label for="p_services">Other services with one price for every device, one per line as “Name | price”</label><textarea id="p_services" rows="8"></textarea></div>
       </div>
@@ -322,7 +330,8 @@ const cap=window.Capacitor,native=!!cap?.isNativePlatform?.();
 const call=(plugin,method)=>o=>cap.nativePromise(plugin,method,o);
 const FS=native?{writeFile:call('Filesystem','writeFile')}:null,SH=native?{share:call('Share','share')}:null;
 
-const DEF={name:'',addr:'',phone:'',email:'',web:'',tax:0,cur:'$',prefix:'INV-',days:14,logo:'',
+const DEF={name:'',addr:'',phone:'',email:'',web:'',tax:0,cur:'$',prefix:'INV-',dropPrefix:'T-',days:14,logo:'',
+dropTerms:'Please back up your data if you can: we are not responsible for data loss. Estimates may change once the device is opened; we will contact you before doing any extra work. A diagnostic fee may apply if you decline the repair. Devices not picked up within 30 days of our ready notice may be recycled. Bring this receipt when you pick up your device.',
 terms:'90-day warranty on parts and labor from the date of repair. Warranty does not cover new physical or liquid damage, or devices opened by others. Devices not picked up within 30 days of notice may be recycled.',
 thanks:'Thank you for your business!',
 services:['Diagnostic fee | 35','Data backup and transfer | 49','Virus removal / OS reinstall | 79','Software update and setup | 39','Screen protector installed | 15','Rush same-day service | 25'].join('\n'),
@@ -396,40 +405,62 @@ function totals(v){
   const bal=r2(total-paid);
   return{sub,disc,tax,total,paid,bal};
 }
-const statusOf=(v,t=totals(v))=>t.total>0&&t.bal<=0?'Paid':t.paid>0?'Partly paid':'Unpaid';
+const isDrop=v=>v?.type==='dropoff';
+const statusOf=(v,t=totals(v))=>isDrop(v)?(v.invoiced?'Invoiced':'Checked in'):t.total>0&&t.bal<=0?'Paid':t.paid>0?'Partly paid':'Unpaid';
+const DOC={invoice:'Invoice',receipt:'Receipt',dropoff:'Drop-off receipt'};
 let toastT;
 function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(toastT);toastT=setTimeout(()=>t.style.display='none',3200)}
 function setStatus(){
   const where=store.mode==='cloud'?'Saved to your Claude account':store.mode==='local'?(native?'Saved on this phone':'Saved in this browser only'):store.mode==='none'?'Saving is unavailable here':'Connecting to your saved invoices…';
   $('status').textContent=where+(store.mode==='pending'?'':dirty?' · unsaved changes':inv.id?' · all changes saved':'');
 }
-function nextNum(){
-  let max=1000;
-  for(const v of list){const m=String(v.num||'').match(/(\d+)\s*$/);if(m)max=Math.max(max,+m[1])}
-  return (P.prefix??'')+(max+1);
+// Drop-off tickets count on their own; invoices and receipts share one sequence.
+function nextNum(type='invoice'){
+  const drop=type==='dropoff';let max=1000;
+  for(const v of list){if(isDrop(v)!==drop)continue;const m=String(v.num||'').match(/(\d+)\s*$/);if(m)max=Math.max(max,+m[1])}
+  return ((drop?P.dropPrefix:P.prefix)??'')+(max+1);
 }
+const nowHM=()=>{const d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes())};
+const fmtT=s=>{if(!s)return'';const[h,m]=s.split(':').map(Number);const d=new Date();d.setHours(h,m||0,0,0);return d.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})};
 function newInv(){
   const d=today();
   return{id:'',type:'invoice',num:nextNum(),date:d,due:addDays(d,num(P.days)||0),method:'',paid:0,disc:0,tax:num(P.tax),sig:false,
-    cust:{name:'',phone:'',email:'',addr:''},dev:{type:'Phone',model:'',serial:'',acc:'',issue:'',work:''},items:[{d:'',q:1,p:0,t:true}],notes:P.terms||''};
+    time:'',ready:'',ref:'',
+    cust:{name:'',phone:'',email:'',addr:''},dev:{type:'Phone',model:'',serial:'',acc:'',cond:'',issue:'',work:''},items:[{d:'',q:1,p:0,t:true}],notes:P.terms||''};
 }
 
 /* ---------- form <-> state ---------- */
-const FIELDS={d_num:'num',d_date:'date',d_due:'due',d_method:'method',d_disc:'disc',d_tax:'tax',d_paid:'paid',d_notes:'notes',
+const FIELDS={d_num:'num',d_date:'date',d_time:'time',d_ready:'ready',d_due:'due',d_method:'method',d_disc:'disc',d_tax:'tax',d_paid:'paid',d_notes:'notes',
   c_name:'cust.name',c_phone:'cust.phone',c_email:'cust.email',c_addr:'cust.addr',
-  v_type:'dev.type',v_model:'dev.model',v_serial:'dev.serial',v_acc:'dev.acc',v_issue:'dev.issue',v_work:'dev.work'};
+  v_type:'dev.type',v_model:'dev.model',v_serial:'dev.serial',v_acc:'dev.acc',v_cond:'dev.cond',v_issue:'dev.issue',v_work:'dev.work'};
 const getP=(o,p)=>p.split('.').reduce((a,k)=>a?.[k],o);
 const setP=(o,p,v)=>{const ks=p.split('.');let a=o;while(ks.length>1){const k=ks.shift();a=a[k]??(a[k]={})}a[ks[0]]=v};
 function fill(){
   for(const[id,p] of Object.entries(FIELDS)){const v=getP(inv,p);$(id).value=v===0&&/disc|paid/.test(p)?'':(v??'')}
   $('d_sig').checked=!!inv.sig;
-  $(inv.type==='receipt'?'t_rec':'t_inv').checked=true;
+  $(inv.type==='receipt'?'t_rec':isDrop(inv)?'t_drop':'t_inv').checked=true;
   drawItems();typeUI();render();
 }
 function typeUI(){
-  const r=inv.type==='receipt';
-  $('dueBox').hidden=r;
-  $('paidLab').textContent=r?'Amount paid ($)':'Deposit / amount paid ($)';
+  const r=inv.type==='receipt',dr=isDrop(inv);
+  $('dueBox').hidden=r||dr;$('timeBox').hidden=!dr;$('readyBox').hidden=!dr;$('dropHint').hidden=!dr;
+  $('dateLab').textContent=dr?'Dropped off':'Date';
+  $('methodLab').textContent=dr?'Deposit paid by':'Payment method';
+  $('paidLab').textContent=r?'Amount paid ($)':dr?'Deposit ($)':'Deposit / amount paid ($)';
+  $('itemsH').textContent=dr?'Estimate':'Parts and labor';
+  $('bToInv').textContent=inv.invoiced?'Make another invoice':'Make invoice';
+}
+// Switching type on an unsaved document moves it to that type's numbering and default notes.
+function switchType(type){
+  const was=inv.type;inv.type=type;
+  if(!inv.id&&isDrop({type:was})!==isDrop(inv)){inv.num=nextNum(type);$('d_num').value=inv.num}
+  if(isDrop(inv)){
+    if(!inv.time){inv.time=nowHM();$('d_time').value=inv.time}
+    if(inv.notes===P.terms||!inv.notes){inv.notes=P.dropTerms||'';$('d_notes').value=inv.notes}
+    if(!inv.sig){inv.sig=true;$('d_sig').checked=true}
+  }else if(isDrop({type:was})&&(inv.notes===P.dropTerms||!inv.notes)){inv.notes=P.terms||'';$('d_notes').value=inv.notes}
+  if(type==='receipt'&&!num(inv.paid)){inv.paid=totals({...inv,paid:0}).total;$('d_paid').value=inv.paid||''}
+  typeUI();
 }
 function drawItems(){
   $('items').innerHTML=inv.items.map((it,i)=>`<div class="it" data-i="${i}">
@@ -494,38 +525,42 @@ const cid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
 
 /* ---------- paper ---------- */
 function render(){
-  const t=totals(inv),r=inv.type==='receipt',st=statusOf(inv,t);
+  const t=totals(inv),r=inv.type==='receipt',dr=isDrop(inv),st=statusOf(inv,t);
   const biz=P.name||'Your business name';
   const contact=[P.addr,[P.phone,P.email].filter(Boolean).join(' · '),P.web].filter(Boolean).join('\n');
   const c=inv.cust,d=inv.dev;
   const rows=inv.items.filter(i=>i.d||num(i.p)).map(i=>`<tr><td>${esc(i.d)}${i.t||!num(inv.tax)?'':' <span class="nt">(no tax)</span>'}</td><td class="n">${esc(num(i.q))}</td><td class="n">${esc(money(num(i.p)))}</td><td class="n">${esc(money(r2(num(i.q)*num(i.p))))}</td></tr>`).join('')||'<tr><td colspan="4" class="nt">No items yet</td></tr>';
-  const meta=[['Number',inv.num],['Date',fmtD(inv.date)],!r&&inv.due&&t.bal>0?['Due',fmtD(inv.due)]:null,inv.method?['Paid by',inv.method]:null,['Status',st]].filter(Boolean);
+  const meta=dr?[['Ticket',inv.num],['Dropped off',[fmtD(inv.date),fmtT(inv.time)].filter(Boolean).join(', ')],inv.ready?['Est. ready',fmtD(inv.ready)]:null,t.paid&&inv.method?['Deposit by',inv.method]:null].filter(Boolean)
+    :[['Number',inv.num],inv.ref?['Ticket',inv.ref]:null,['Date',fmtD(inv.date)],!r&&inv.due&&t.bal>0?['Due',fmtD(inv.due)]:null,inv.method?['Paid by',inv.method]:null,['Status',st]].filter(Boolean);
   const devLine=[d.type,d.model].filter(Boolean).join(' · ');
   $('paper').innerHTML=`
-  ${st==='Paid'?'<div class="stamp">PAID</div>':''}
+  ${st==='Paid'&&!dr?'<div class="stamp">PAID</div>':''}
   <div class="ptop">
     <div class="pbiz">${P.logo?`<img src="${esc(P.logo)}" alt="">`:''}<div class="nm">${esc(biz)}</div><div>${esc(contact)}</div></div>
-    <div class="pdoc"><div class="ty">${r?'Receipt':'Invoice'}</div><table>${meta.map(([k,v])=>`<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}</table></div>
+    <div class="pdoc"><div class="ty">${DOC[inv.type]||'Invoice'}</div><table>${meta.map(([k,v])=>`<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}</table></div>
   </div>
   <div class="pcols">
-    <div><h3>${r?'Received from':'Bill to'}</h3><div>${esc([c.name||'Customer name',c.phone,c.email,c.addr].filter(Boolean).join('\n'))}</div></div>
+    <div><h3>${dr?'Customer':r?'Received from':'Bill to'}</h3><div>${esc([c.name||'Customer name',c.phone,c.email,c.addr].filter(Boolean).join('\n'))}</div></div>
     <div><h3>Device</h3><div>${esc([devLine,d.serial?'Serial / IMEI: '+d.serial:'',d.acc?'Accessories: '+d.acc:''].filter(Boolean).join('\n'))}</div></div>
   </div>
+  ${d.cond?`<div class="pblk"><h3>Condition when received</h3><p>${esc(d.cond)}</p></div>`:''}
   ${d.issue?`<div class="pblk"><h3>Problem reported</h3><p>${esc(d.issue)}</p></div>`:''}
   ${d.work?`<div class="pblk"><h3>Work performed</h3><p>${esc(d.work)}</p></div>`:''}
-  <table class="ptab"><thead><tr><th>Description</th><th class="n">Qty</th><th class="n">Price</th><th class="n">Amount</th></tr></thead><tbody>${rows}</tbody></table>
+  ${dr&&!inv.items.some(i=>i.d||num(i.p))?'':`${dr?'<h3 style="margin-top:6px">Estimate</h3>':''}<table class="ptab"><thead><tr><th>Description</th><th class="n">Qty</th><th class="n">Price</th><th class="n">Amount</th></tr></thead><tbody>${rows}</tbody></table>
   <div class="ptot"><table>
     <tr><td>Subtotal</td><td>${esc(money(t.sub))}</td></tr>
     ${t.disc?`<tr><td>Discount</td><td>-${esc(money(t.disc))}</td></tr>`:''}
     ${num(inv.tax)?`<tr><td>Tax (${esc(num(inv.tax))}%)</td><td>${esc(money(t.tax))}</td></tr>`:''}
-    <tr class="big"><td>Total</td><td>${esc(money(t.total))}</td></tr>
-    ${t.paid?`<tr><td>${r?'Paid':'Paid / deposit'}</td><td>-${esc(money(t.paid))}</td></tr>`:''}
-    ${t.paid||!r?`<tr class="bal"><td>${t.bal<0?'Change / credit':'Balance due'}</td><td>${esc(money(Math.abs(t.bal)))}</td></tr>`:''}
-  </table></div>
-  ${inv.sig?'<div class="psig"><div>Customer signature</div><div>Date</div></div>':''}
-  ${P.thanks?`<div class="pthx">${esc(P.thanks)}</div>`:''}
-  ${inv.notes?`<div class="pfoot">${esc(inv.notes)}</div>`:''}`;
-  $('pvLab').textContent=(r?'Receipt':'Invoice')+' preview';
+    <tr class="big"><td>${dr?'Estimated total':'Total'}</td><td>${esc(money(t.total))}</td></tr>
+    ${t.paid?`<tr><td>${dr?'Deposit':r?'Paid':'Paid / deposit'}</td><td>-${esc(money(t.paid))}</td></tr>`:''}
+    ${t.paid||!r?`<tr class="bal"><td>${dr?'Due at pickup':t.bal<0?'Change / credit':'Balance due'}</td><td>${esc(money(Math.abs(t.bal)))}</td></tr>`:''}
+  </table></div>`}
+  ${dr&&!inv.items.some(i=>i.d||num(i.p))&&t.paid?`<div class="pblk"><h3>Deposit</h3><p>${esc(money(t.paid))}${inv.method?' by '+esc(inv.method):''}</p></div>`:''}
+  ${dr&&inv.notes?`<div class="pfoot" style="margin-top:20px;color:#14161a;font-size:13px">${esc(inv.notes)}</div>`:''}
+  ${inv.sig?`<div class="psig"><div>Customer signature${dr?' (I agree to the terms above)':''}</div><div>Date</div></div>`:''}
+  ${P.thanks&&!dr?`<div class="pthx">${esc(P.thanks)}</div>`:''}
+  ${inv.notes&&!dr?`<div class="pfoot">${esc(inv.notes)}</div>`:''}`;
+  $('pvLab').textContent=(DOC[inv.type]||'Invoice')+' preview';
   $('sample').hidden=!sample;
   setStatus();
 }
@@ -534,19 +569,19 @@ function render(){
 function drawList(){
   const q=$('q').value.trim().toLowerCase();
   const rows=list.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')||String(b.num).localeCompare(String(a.num),undefined,{numeric:true}))
-    .filter(v=>!q||[v.num,v.cust?.name,v.cust?.phone,v.dev?.model,v.dev?.type].join(' ').toLowerCase().includes(q));
-  let billed=0,owed=0;for(const v of list){const t=totals(v);billed+=t.total;if(t.bal>0)owed+=t.bal}
-  $('figs').innerHTML=list.length?`<div><b>${list.length}</b>saved</div><div><b>${esc(money(r2(billed)))}</b>total billed</div><div class="due"><b>${esc(money(r2(owed)))}</b>still owed</div>`:'';
+    .filter(v=>!q||[v.num,v.ref,v.cust?.name,v.cust?.phone,v.dev?.model,v.dev?.type,v.dev?.serial].join(' ').toLowerCase().includes(q));
+  let billed=0,owed=0,open=0;for(const v of list){if(isDrop(v)){if(!v.invoiced)open++;continue}const t=totals(v);billed+=t.total;if(t.bal>0)owed+=t.bal}
+  $('figs').innerHTML=list.length?`<div><b>${open}</b>devices checked in</div><div><b>${esc(money(r2(billed)))}</b>total billed</div><div class="due"><b>${esc(money(r2(owed)))}</b>still owed</div>`:'';
   if(!list.length){$('list').innerHTML=`<p class="empty">${store.mode==='pending'?'Loading…':'Nothing saved yet. Press Save to keep an invoice here.'}</p>`;return}
   if(!rows.length){$('list').innerHTML='<p class="empty">No matches.</p>';return}
   $('list').innerHTML=`<table class="list stack"><thead><tr><th>Number</th><th>Date</th><th>Customer</th><th>Device</th><th>Total</th><th>Status</th><th></th></tr></thead><tbody>${rows.map(v=>{
     const t=totals(v),s=statusOf(v,t);
-    return`<tr class="${v.id===inv.id?'cur':''}"><td>${esc(v.num)}${v.type==='receipt'?' <span class="pill">Receipt</span>':''}</td><td>${esc(fmtD(v.date))}</td><td>${esc(v.cust?.name||'')}</td><td>${esc([v.dev?.type,v.dev?.model].filter(Boolean).join(' · '))}</td><td class="n">${esc(money(t.total))}</td><td><span class="pill ${s==='Paid'?'paid':s==='Partly paid'?'part':''}">${esc(s)}${s!=='Paid'&&t.bal>0&&t.paid?' · '+esc(money(t.bal))+' due':''}</span></td>
+    return`<tr class="${v.id===inv.id?'cur':''}"><td>${esc(v.num)}${v.type==='receipt'?' <span class="pill">Receipt</span>':isDrop(v)?' <span class="pill">Drop-off</span>':''}</td><td>${esc(fmtD(v.date))}</td><td>${esc(v.cust?.name||'')}</td><td>${esc([v.dev?.type,v.dev?.model].filter(Boolean).join(' · '))}</td><td class="n">${esc(money(t.total))}</td><td><span class="pill ${s==='Paid'||s==='Invoiced'?'paid':s==='Partly paid'||s==='Checked in'?'part':''}">${esc(s)}${!isDrop(v)&&s!=='Paid'&&t.bal>0&&t.paid?' · '+esc(money(t.bal))+' due':''}</span></td>
     <td><div class="rowb"><button type="button" class="sm" data-open="${esc(v.id)}">Open</button><button type="button" class="sm ghost" data-dup="${esc(v.id)}">Copy</button><button type="button" class="sm ghost warn" data-rm="${esc(v.id)}">Delete</button></div></td></tr>`}).join('')}</tbody></table>`;
 }
 
 /* ---------- business profile form ---------- */
-const PF=['name','addr','phone','email','web','tax','cur','prefix','days','terms','thanks','services'];
+const PF=['name','addr','phone','email','web','tax','cur','prefix','dropPrefix','days','terms','dropTerms','thanks','services'];
 function fillProfile(){for(const k of PF)$('p_'+k).value=P[k]??'';$('p_combine').checked=!!P.combine;$('p_taxlabor').checked=!!P.taxLabor;logoUI();drawCat()}
 function readProfile(){const o={...P};for(const k of PF)o[k]=$('p_'+k).value;o.tax=num(o.tax);o.days=num(o.days);o.combine=$('p_combine').checked;o.taxLabor=$('p_taxlabor').checked;return o}
 function logoUI(){$('logoPrev').hidden=!P.logo;if(P.logo)$('logoPrev').src=P.logo;$('bLogoX').hidden=!P.logo}
@@ -557,6 +592,11 @@ let draftT;
 function saveDraft(){clearTimeout(draftT);draftT=setTimeout(()=>lsSet('rf.draft',{inv,dirty,sample}),400)}
 function load(v,asSaved){inv=JSON.parse(JSON.stringify(v));savedJSON=asSaved?JSON.stringify(inv):'';dirty=!asSaved&&false;sample=false;fill();drawList();saveDraft()}
 
+async function saveQuiet(){
+  if(store.mode==='pending'||store.mode==='none')return null;
+  if(!inv.id)inv.id=uid();
+  try{inv.updated=new Date().toISOString();const c=JSON.parse(JSON.stringify(inv));await store.save(c);const i=list.findIndex(v=>v.id===inv.id);if(i>=0)list[i]=c;else list.push(c);savedJSON=JSON.stringify(inv);return true}catch{toast('Could not save. Try again.');return false}
+}
 async function save(){
   if(store.mode==='pending'){toast('Still connecting, try again in a moment.');return}
   if(store.mode==='none'){toast('Saving is unavailable here. Use Download PDF or Copy as text.');return}
@@ -577,11 +617,19 @@ function startNew(){
   load(newInv(),false);dirty=false;setStatus();$('c_name').focus();
 }
 function asText(){
-  const t=totals(inv),r=inv.type==='receipt',c=inv.cust,d=inv.dev;
-  const L=[`${(P.name||'').trim()}`,`${r?'RECEIPT':'INVOICE'} ${inv.num} · ${fmtD(inv.date)}`,''];
+  const t=totals(inv),r=inv.type==='receipt',dr=isDrop(inv),c=inv.cust,d=inv.dev;
+  const L=[`${(P.name||'').trim()}`,`${(DOC[inv.type]||'Invoice').toUpperCase()} ${inv.num} · ${fmtD(inv.date)}${dr&&inv.time?' '+fmtT(inv.time):''}`,''];
   if(c.name)L.push('Customer: '+c.name);
   const dv=[d.type,d.model].filter(Boolean).join(' · ');if(dv)L.push('Device: '+dv+(d.serial?' (S/N '+d.serial+')':''));
-  if(d.issue)L.push('Problem: '+d.issue);if(d.work)L.push('Work done: '+d.work);
+  if(d.acc)L.push('Accessories: '+d.acc);if(d.cond)L.push('Condition: '+d.cond);
+  if(d.issue)L.push('Problem: '+d.issue);if(d.work&&!dr)L.push('Work done: '+d.work);
+  if(dr){
+    if(inv.ready)L.push('Estimated ready: '+fmtD(inv.ready));
+    if(inv.items.some(i=>i.d||num(i.p))){L.push('','Estimate:');for(const i of inv.items)if(i.d||num(i.p))L.push(`${i.d}: ${money(r2(num(i.q)*num(i.p)))}`);L.push('Estimated total: '+money(t.total))}
+    if(t.paid)L.push('Deposit: '+money(t.paid)+(inv.method?' ('+inv.method+')':''));
+    L.push('','Bring this receipt when you pick up your device.');if(P.phone)L.push('Questions? '+P.phone);
+    return L.join('\n').replace(/^\n+/,'');
+  }
   L.push('');
   for(const i of inv.items)if(i.d||num(i.p))L.push(`${i.d}${num(i.q)!==1?' x'+num(i.q):''}: ${money(r2(num(i.q)*num(i.p)))}`);
   L.push('','Subtotal: '+money(t.sub));if(t.disc)L.push('Discount: -'+money(t.disc));if(num(inv.tax))L.push(`Tax (${num(inv.tax)}%): `+money(t.tax));
@@ -619,10 +667,10 @@ async function pdfBlob(){
 }
 async function downloadPdf(){
   const b=$('bPdf'),lbl=b.textContent;b.disabled=true;b.textContent='Making PDF…';
-  const name=((inv.type==='receipt'?'Receipt ':'Invoice ')+inv.num+(inv.cust.name?' '+inv.cust.name:'')).replace(/[\\/:*?"<>|]+/g,'').trim()+'.pdf';
+  const name=(({receipt:'Receipt ',dropoff:'Drop-off '}[inv.type]||'Invoice ')+inv.num+(inv.cust.name?' '+inv.cust.name:'')).replace(/[\\/:*?"<>|]+/g,'').trim()+'.pdf';
   let blob;
   try{blob=await pdfBlob()}catch(e){toast('Could not make the PDF. Check your internet connection and try again.');b.disabled=false;b.textContent=lbl;return}
-  try{const r=await deliver(blob,name,'Send '+(inv.type==='receipt'?'receipt':'invoice'));if(r==='saved')toast('PDF saved')}
+  try{const r=await deliver(blob,name,'Send '+(DOC[inv.type]||'Invoice').toLowerCase());if(r==='saved')toast('PDF saved')}
   catch(e){if(cancelled(e))toast(native?'Not shared':'Download cancelled');else if(e?.code==='unavailable')toast('Downloads are not available in this view.');else toast('Could not save the PDF. Try again.')}
   finally{b.disabled=false;b.textContent=lbl}
 }
@@ -631,11 +679,7 @@ async function downloadPdf(){
 document.querySelector('.edit').addEventListener('input',e=>{
   const el=e.target;
   if(FIELDS[el.id]){const p=FIELDS[el.id];setP(inv,p,el.type==='number'?(el.value===''?0:num(el.value)):el.value)}
-  else if(el.name==='dtype'){
-    inv.type=el.value;
-    if(inv.type==='receipt'&&!num(inv.paid)){inv.paid=totals({...inv,paid:0}).total;$('d_paid').value=inv.paid||''}
-    typeUI();
-  }
+  else if(el.name==='dtype')switchType(el.value);
   else if(el.id==='d_sig')inv.sig=el.checked;
   else if(el.dataset.k){const i=+el.closest('.it').dataset.i,k=el.dataset.k;inv.items[i][k]=k==='t'?el.checked:k==='d'?el.value:num(el.value)}
   else return;
@@ -681,6 +725,15 @@ $('bAddRepair').addEventListener('click',()=>{cat().repairs.push({id:cid('r'),g:
 $('bAddModel').addEventListener('click',()=>{cat().models.push({id:cid('m'),g:catGroup,name:''});drawCat();const ms=$('catGrid').querySelectorAll('tbody th input');ms[ms.length-1]?.focus()});
 $('bCat').addEventListener('click',()=>{cat().sample=false;saveProfile('Price list saved').then(()=>drawCat())});
 $('bSave').addEventListener('click',save);
+// Turn a drop-off ticket into an invoice: same customer, device and prices; the deposit carries over.
+$('bToInv').addEventListener('click',async()=>{
+  const n=newInv();
+  inv.invoiced=n.num;if(await saveQuiet()===false){delete inv.invoiced;return}
+  const t=JSON.parse(JSON.stringify(inv));
+  const v={...t,id:'',type:'invoice',ref:t.num,num:n.num,date:n.date,due:n.due,time:'',ready:'',sig:false,notes:P.terms||'',invoiced:undefined,updated:undefined};
+  load(v,false);dirty=true;setStatus();drawList();scrollTo({top:0,behavior:'smooth'});
+  toast(`Invoice ${v.num} made from ticket ${t.num}. Check the prices, then Save.`);
+});
 $('bNew').addEventListener('click',startNew);
 $('bPdf').addEventListener('click',downloadPdf);
 $('bPrint').addEventListener('click',()=>{try{window.print()}catch{}});
@@ -690,7 +743,7 @@ $('list').addEventListener('click',async e=>{
   const b=e.target.closest('button');if(!b)return;
   const id=b.dataset.open||b.dataset.dup||b.dataset.rm,v=list.find(x=>x.id===id);if(!v)return;
   if(b.dataset.open){if(dirty&&!b.dataset.armed){b.dataset.armed=1;b.textContent='Discard edits?';setTimeout(()=>{delete b.dataset.armed;b.textContent='Open'},4000);return}load(v,true);dirty=false;setStatus();scrollTo({top:0,behavior:'smooth'})}
-  else if(b.dataset.dup){const c=JSON.parse(JSON.stringify(v));c.id='';c.num=nextNum();c.date=today();c.due=addDays(c.date,num(P.days)||0);c.paid=0;c.method='';c.type='invoice';load(c,false);dirty=true;setStatus();scrollTo({top:0,behavior:'smooth'});toast('Copied to a new invoice. Save to keep it.')}
+  else if(b.dataset.dup){const c=JSON.parse(JSON.stringify(v));c.id='';c.type=isDrop(v)?'dropoff':'invoice';c.num=nextNum(c.type);c.date=today();c.time=isDrop(v)?nowHM():'';c.due=addDays(c.date,num(P.days)||0);c.paid=0;c.method='';c.invoiced=undefined;c.ref='';load(c,false);dirty=true;setStatus();scrollTo({top:0,behavior:'smooth'});toast('Copied. Save to keep it.')}
   else if(b.dataset.rm){
     if(!b.dataset.armed){b.dataset.armed=1;b.textContent='Delete for good?';setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.textContent='Delete'}},4000);return}
     try{await store.del(id);list=list.filter(x=>x.id!==id);if(inv.id===id){inv.id='';dirty=true}drawList();setStatus();toast('Deleted '+v.num)}catch{toast('Could not delete. Try again.')}
